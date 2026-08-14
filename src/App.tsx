@@ -68,6 +68,17 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
     return <Navigate to="/auth" replace />;
   }
 
+  // Resume a pending OAuth consent flow after a social sign-in round-trip
+  const pendingNext = sessionStorage.getItem("post_auth_redirect");
+  if (pendingNext && pendingNext.startsWith("/") && !pendingNext.startsWith("//")) {
+    sessionStorage.removeItem("post_auth_redirect");
+    if (pendingNext !== location.pathname + location.search) {
+      return <Navigate to={pendingNext} replace />;
+    }
+  }
+
+
+
   // Redirect to onboarding if not completed (but allow /onboarding and /settings/voice)
   const allowedPaths = ["/onboarding", "/settings/voice"];
   if (needsOnboarding && !allowedPaths.includes(location.pathname)) {
