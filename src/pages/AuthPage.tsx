@@ -58,11 +58,11 @@ const AuthPage = () => {
       if (isLogin) {
         const { error } = await signIn(email, password);
         if (error) toast({ title: t("auth.signIn"), description: error.message, variant: "destructive" });
-        else navigate("/");
+        else navigate(nextPath ?? "/");
       } else {
         const { error } = await signUp(email, password, displayName);
         if (error) toast({ title: t("auth.signUp"), description: error.message, variant: "destructive" });
-        else navigate("/");
+        else navigate(nextPath ?? "/");
       }
     } finally {
       setIsLoading(false);
