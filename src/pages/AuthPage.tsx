@@ -25,6 +25,10 @@ const AuthPage = () => {
   const { signIn, signUp } = useAuth();
   const { language, setLanguage, t } = useLanguage();
 
+  const rawNext = new URLSearchParams(window.location.search).get("next");
+  const nextPath = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+
+
   const [isLogin, setIsLogin] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
