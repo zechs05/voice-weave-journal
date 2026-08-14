@@ -27,10 +27,12 @@ import BookBuilderPage from "@/pages/BookBuilderPage";
 import OnboardingPage from "@/pages/OnboardingPage";
 import AdminDashboard from "@/pages/AdminDashboard";
 import PricingPage from "@/pages/PricingPage";
+import OAuthConsent from "@/pages/OAuthConsent";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { SubscriptionProvider } from "@/contexts/SubscriptionContext";
 import { FontProvider } from "@/contexts/FontContext";
 import NotFound from "./pages/NotFound";
+
 
 const queryClient = new QueryClient();
 
