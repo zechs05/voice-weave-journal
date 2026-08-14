@@ -27,10 +27,12 @@ import BookBuilderPage from "@/pages/BookBuilderPage";
 import OnboardingPage from "@/pages/OnboardingPage";
 import AdminDashboard from "@/pages/AdminDashboard";
 import PricingPage from "@/pages/PricingPage";
+import OAuthConsent from "@/pages/OAuthConsent";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { SubscriptionProvider } from "@/contexts/SubscriptionContext";
 import { FontProvider } from "@/contexts/FontContext";
 import NotFound from "./pages/NotFound";
+
 
 const queryClient = new QueryClient();
 
@@ -66,6 +68,17 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
     return <Navigate to="/auth" replace />;
   }
 
+  // Resume a pending OAuth consent flow after a social sign-in round-trip
+  const pendingNext = sessionStorage.getItem("post_auth_redirect");
+  if (pendingNext && pendingNext.startsWith("/") && !pendingNext.startsWith("//")) {
+    sessionStorage.removeItem("post_auth_redirect");
+    if (pendingNext !== location.pathname + location.search) {
+      return <Navigate to={pendingNext} replace />;
+    }
+  }
+
+
+
   // Redirect to onboarding if not completed (but allow /onboarding and /settings/voice)
   const allowedPaths = ["/onboarding", "/settings/voice"];
   if (needsOnboarding && !allowedPaths.includes(location.pathname)) {
@@ -80,9 +93,16 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+export const safeNextPath = (value: string | null): string | null => {
+  if (!value) return null;
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  return value;
+};
+
 const PublicRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
-  
+  const location = useLocation();
+
   if (loading) {
     return (
       <div className="min-h-screen gradient-warm flex items-center justify-center">
@@ -90,10 +110,18 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
       </div>
     );
   }
-  
+
   if (user) {
+    const next =
+      safeNextPath(new URLSearchParams(location.search).get("next")) ??
+      safeNextPath(sessionStorage.getItem("post_auth_redirect"));
+    if (next) {
+      sessionStorage.removeItem("post_auth_redirect");
+      return <Navigate to={next} replace />;
+    }
     return <Navigate to="/" replace />;
   }
+
   
   return <>{children}</>;
 };
@@ -269,7 +297,9 @@ const AppRoutes = () => {
           </ProtectedRoute>
         }
       />
+      <Route path="/.lovable/oauth/consent" element={<OAuthConsent />} />
       <Route path="*" element={<NotFound />} />
+
     </Routes>
   );
 };

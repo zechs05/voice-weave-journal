@@ -25,6 +25,10 @@ const AuthPage = () => {
   const { signIn, signUp } = useAuth();
   const { language, setLanguage, t } = useLanguage();
 
+  const rawNext = new URLSearchParams(window.location.search).get("next");
+  const nextPath = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+
+
   const [isLogin, setIsLogin] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -54,11 +58,11 @@ const AuthPage = () => {
       if (isLogin) {
         const { error } = await signIn(email, password);
         if (error) toast({ title: t("auth.signIn"), description: error.message, variant: "destructive" });
-        else navigate("/");
+        else navigate(nextPath ?? "/");
       } else {
         const { error } = await signUp(email, password, displayName);
         if (error) toast({ title: t("auth.signUp"), description: error.message, variant: "destructive" });
-        else navigate("/");
+        else navigate(nextPath ?? "/");
       }
     } finally {
       setIsLoading(false);
@@ -256,9 +260,11 @@ const AuthPage = () => {
             type="button"
             className="w-full h-14 rounded-full gap-3 text-base bg-white/55 border border-white/70 text-slate-800 hover:bg-white/70 backdrop-blur-md flex items-center justify-center font-medium transition"
             onClick={async () => {
+              if (nextPath) sessionStorage.setItem("post_auth_redirect", nextPath);
               const { error } = await lovable.auth.signInWithOAuth("google", {
                 redirect_uri: window.location.origin,
               });
+
               if (error) {
                 toast({
                   title: "Google Sign In Failed",

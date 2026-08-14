@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "sdk_version": "0.26.2",
+  "path": "/functions/v1/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://hxspzfdfyiuouneslkyq.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "soul-journal",
+      "version": "0.1.0",
+      "title": "Soul Journal"
+    },
+    "tools": [
+      {
+        "name": "list_entries",
+        "title": "List journal entries",
+        "description": "List the signed-in user's journal entries, most recent first. Optionally filter by mood or a date range.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Maximum entries to return (default 10)."
+            },
+            "mood": {
+              "type": "string",
+              "description": "Filter by mood, e.g. happy, good, fine, sad, unhappy."
+            },
+            "since": {
+              "type": "string",
+              "description": "ISO date/time; only entries created after this."
+            },
+            "until": {
+              "type": "string",
+              "description": "ISO date/time; only entries created before this."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "get_entry",
+        "title": "Get journal entry",
+        "description": "Fetch one full journal entry belonging to the signed-in user, including its soul reflection.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Journal entry id."
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "create_entry",
+        "title": "Create journal entry",
+        "description": "Create a new text journal entry for the signed-in user.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The journal entry body text."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional title for the entry."
+            },
+            "mood": {
+              "type": "string",
+              "enum": [
+                "happy",
+                "good",
+                "fine",
+                "sad",
+                "unhappy"
+              ],
+              "description": "Optional mood for the entry."
+            },
+            "language": {
+              "type": "string",
+              "description": "Optional language code of the text, e.g. en, ar, fr."
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "search_entries",
+        "title": "Search journal entries",
+        "description": "Full-text style search over the signed-in user's journal entry titles and text.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Text to search for."
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "description": "Maximum results (default 10)."
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "mood_summary",
+        "title": "Mood summary",
+        "description": "Summarize the signed-in user's mood distribution and entry count over a recent window of days.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "days": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "description": "Window size in days (default 7)."
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
