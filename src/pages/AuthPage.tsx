@@ -256,9 +256,11 @@ const AuthPage = () => {
             type="button"
             className="w-full h-14 rounded-full gap-3 text-base bg-white/55 border border-white/70 text-slate-800 hover:bg-white/70 backdrop-blur-md flex items-center justify-center font-medium transition"
             onClick={async () => {
+              if (nextPath) sessionStorage.setItem("post_auth_redirect", nextPath);
               const { error } = await lovable.auth.signInWithOAuth("google", {
                 redirect_uri: window.location.origin,
               });
+
               if (error) {
                 toast({
                   title: "Google Sign In Failed",
