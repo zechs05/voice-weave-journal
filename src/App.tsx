@@ -82,9 +82,16 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+export const safeNextPath = (value: string | null): string | null => {
+  if (!value) return null;
+  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  return value;
+};
+
 const PublicRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading } = useAuth();
-  
+  const location = useLocation();
+
   if (loading) {
     return (
       <div className="min-h-screen gradient-warm flex items-center justify-center">
@@ -92,10 +99,18 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
       </div>
     );
   }
-  
+
   if (user) {
+    const next =
+      safeNextPath(new URLSearchParams(location.search).get("next")) ??
+      safeNextPath(sessionStorage.getItem("post_auth_redirect"));
+    if (next) {
+      sessionStorage.removeItem("post_auth_redirect");
+      return <Navigate to={next} replace />;
+    }
     return <Navigate to="/" replace />;
   }
+
   
   return <>{children}</>;
 };
