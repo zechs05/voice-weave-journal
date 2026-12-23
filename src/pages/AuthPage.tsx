@@ -15,6 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { LANGUAGES, useLanguage } from "@/contexts/LanguageContext";
 import { lovable } from "@/integrations/lovable/index";
 import { z } from "zod";
+import { validateCanonicalPath } from "@/lib/canonicalPath";
 
 const emailSchema = z.string().email("Please enter a valid email address");
 const passwordSchema = z.string().min(6, "Password must be at least 6 characters");
@@ -26,7 +27,7 @@ const AuthPage = () => {
   const { language, setLanguage, t } = useLanguage();
 
   const rawNext = new URLSearchParams(window.location.search).get("next");
-  const nextPath = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : null;
+  const nextPath = validateCanonicalPath(rawNext, window.location.origin);
 
 
   const [isLogin, setIsLogin] = useState(true);
