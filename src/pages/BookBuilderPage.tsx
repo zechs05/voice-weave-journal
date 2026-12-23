@@ -15,7 +15,7 @@ import CoverTemplates, { type CoverTemplate } from "@/components/book-builder/Co
 import FontSelector, { type BookFont } from "@/components/book-builder/FontSelector";
 import PageStyleSelector, { type PageBackground, type EntryLayout } from "@/components/book-builder/PageStyleSelector";
 import BookPreview from "@/components/book-builder/BookPreview";
-import { generatePreviewDataURL, type PhotoSize, type FontSize } from "@/lib/generateBookPDF";
+import { generateAndDownloadPDF, generatePreviewDataURL, type PhotoSize, type FontSize } from "@/lib/generateBookPDF";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ImageIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -171,47 +171,58 @@ const BookBuilderPage = () => {
   const handleGenerate = async () => {
     if (!user) return;
     setGenerating(true);
-    setProgressMsg("Preparing your journal for cloud rendering...");
+    setProgressMsg("Loading your journal entries...");
     try {
-      const { data, error } = await supabase.functions.invoke("generate-book-pdf", {
-        body: {
-          startDate,
-          endDate,
-          cover,
-          font,
-          background,
-          layout,
-          watermark,
-          userName: displayName,
-          yearRange,
-          avatarUrl,
-          showAvatar,
-          photoSize,
-          fontSize,
+      const { data: entries, error: entriesError } = await supabase
+        .from("journal_entries")
+        .select("*")
+        .eq("user_id", user.id)
+        .gte("created_at", new Date(startDate).toISOString())
+        .lte("created_at", new Date(endDate + "T23:59:59.999").toISOString())
+        .order("created_at", { ascending: true });
+
+      if (entriesError) throw entriesError;
+      if (!entries?.length) throw new Error("No journal entries found for this date range.");
+
+      setProgressMsg("Loading journal photos...");
+      const { data: media, error: mediaError } = await supabase
+        .from("entry_media")
+        .select("entry_id, storage_path")
+        .in("entry_id", entries.map((entry) => entry.id))
+        .eq("media_type", "photo");
+      if (mediaError) throw mediaError;
+
+      const photosByEntry = new Map<string, string[]>();
+      await Promise.all((media || []).map(async (item) => {
+        const { data: signed, error } = await supabase.storage
+          .from("journal-photos")
+          .createSignedUrl(item.storage_path, 3600);
+        if (error || !signed?.signedUrl) return;
+        const current = photosByEntry.get(item.entry_id) || [];
+        current.push(signed.signedUrl);
+        photosByEntry.set(item.entry_id, current);
+      }));
+
+      const entriesWithPhotos = entries.map((entry) => ({
+        ...entry,
+        photoUrls: photosByEntry.get(entry.id) || [],
+      }));
+
+      await generateAndDownloadPDF(
+        {
+          cover, font, background, layout, watermark,
+          userName: displayName, yearRange, avatarUrl, showAvatar, photoSize, fontSize,
         },
-      });
-
-      if (error) throw error;
-      if (!data?.downloadUrl) {
-        throw new Error(data?.error || "The PDF service did not return a download URL.");
-      }
-
-      setProgressMsg("Opening your completed PDF...");
-      const downloadLink = document.createElement("a");
-      downloadLink.href = data.downloadUrl;
-      downloadLink.target = "_blank";
-      downloadLink.rel = "noopener noreferrer";
-      downloadLink.download = data.fileName || "Soul-Journal.pdf";
-      document.body.appendChild(downloadLink);
-      downloadLink.click();
-      downloadLink.remove();
+        entriesWithPhotos,
+        setProgressMsg,
+      );
 
       toast({
         title: "Soul Book Ready!",
-        description: `${data.entryCount ?? "Your"} entries were compiled in the cloud. Your download link is valid for 7 days.`,
+        description: `${entries.length} entries were compiled and downloaded on your device.`,
       });
     } catch (err) {
-      console.error("Cloud Soul Book PDF generation failed:", err);
+      console.error("Client-side Soul Book PDF generation failed:", err);
       const message = err instanceof Error ? err.message : "Unknown PDF generation error";
       toast({
         title: "Generation Failed",
