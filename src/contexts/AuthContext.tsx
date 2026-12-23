@@ -8,7 +8,7 @@ interface AuthContextType {
   session: Session | null;
   loading: boolean;
   isAdmin: boolean;
-  signUp: (email: string, password: string, displayName?: string) => Promise<{ error: Error | null }>;
+  signUp: (email: string, password: string, displayName?: string, redirectUrl?: string) => Promise<{ error: Error | null }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
 }
@@ -125,23 +125,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => subscription.unsubscribe();
   }, []);
 
-  const signUp = async (email: string, password: string, displayName?: string) => {
+  const signUp = async (
+    email: string,
+    password: string,
+    displayName?: string,
+    redirectUrl?: string
+  ) => {
     const rawNext = new URLSearchParams(window.location.search).get("next");
     const nextPath = validateCanonicalPath(rawNext, window.location.origin) ?? "/";
-    const redirectUrl = `${window.location.origin}${nextPath}`;
+    const confirmationUrl = redirectUrl ?? `${window.location.origin}${nextPath}`;
 
-    
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        emailRedirectTo: redirectUrl,
+        emailRedirectTo: confirmationUrl,
         data: {
           display_name: displayName,
         },
       },
     });
-    
+
     return { error: error as Error | null };
   };
 
@@ -150,7 +154,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       email,
       password,
     });
-    
+
     return { error: error as Error | null };
   };
 
