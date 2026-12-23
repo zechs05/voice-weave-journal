@@ -12,13 +12,35 @@ export type ApiResponse = {
   setHeader: (name: string, value: string) => void;
 };
 
-export function readBody<T>(body: unknown): T {
-  if (typeof body === "string") return JSON.parse(body) as T;
-  return (body ?? {}) as T;
-}
+const ALLOWED_ORIGINS = new Set([
+  "https://voice-weave-journal.lovable.app",
+  "https://voice-weave-journal-hettpjmnj-zechs05s-projects.vercel.app",
+  "https://voice-weave-journal.vercel.app",
+]);
 
 function headerValue(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
+export function handleCors(req: ApiRequest, res: ApiResponse): boolean {
+  const origin = headerValue(req.headers.origin);
+  if (ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Vary", "Origin");
+    res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader("Access-Control-Max-Age", "86400");
+  }
+  if (req.method === "OPTIONS") {
+    res.status(204).json({});
+    return true;
+  }
+  return false;
+}
+
+export function readBody<T>(body: unknown): T {
+  if (typeof body === "string") return JSON.parse(body) as T;
+  return (body ?? {}) as T;
 }
 
 export async function authenticate(
