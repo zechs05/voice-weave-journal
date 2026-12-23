@@ -46,6 +46,26 @@ serve(async (req) => {
     }
     if (!encrypted) return new Response(JSON.stringify({ error: "Add your OpenRouter API key first." }), { status: 400, headers: corsHeaders });
 
+    // Validate the supplied or previously saved key before persisting model changes.
+    const { decryptSecret } = await import("../_shared/openrouter.ts");
+    const plaintextKey = apiKey || (existing?.api_key_ciphertext && existing?.api_key_iv
+      ? await decryptSecret(existing.api_key_ciphertext, existing.api_key_iv)
+      : "");
+    const testResponse = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + plaintextKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: textModel,
+        messages: [{ role: "user", content: "Reply with OK." }],
+        max_tokens: 5,
+      }),
+    });
+    if (!testResponse.ok) {
+      const detail = await testResponse.text().catch(() => "");
+      console.error("OpenRouter key test failed:", testResponse.status, detail);
+      return new Response(JSON.stringify({ error: testResponse.status === 401 ? "OpenRouter rejected this API key." : "OpenRouter connection test failed. Check the key, account balance, and selected text model." }), { status: 400, headers: corsHeaders });
+    }
+
     const { error } = await db.from("ai_provider_settings").upsert({
       id: 1,
       api_key_ciphertext: encrypted.ciphertext,
