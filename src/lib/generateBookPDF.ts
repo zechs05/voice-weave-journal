@@ -234,6 +234,7 @@ const buildImageGalleryHTML = (photoUrls: string[], photoSize: PhotoSize, isRTL:
   const gap = photoSize === "small" ? 8 : 12;
   const imageHeight = Math.round(dims.h * 1.35);
   const singleImageWidth = Math.min(dims.w * 2.2, PAGE_W_PX - 160);
+  const galleryMaxWidth = Math.min(dims.w * 2.8 + gap, PAGE_W_PX - 160);
 
   // Use a fixed grid with explicit image frames. Each frame reserves its space
   // before the image loads, preserving the surrounding text flow and proportions.
@@ -247,14 +248,14 @@ const buildImageGalleryHTML = (photoUrls: string[], photoSize: PhotoSize, isRTL:
     const span = isLastOddImage ? "grid-column:1 / -1;" : "";
     const maxWidth = urls.length === 1 ? `max-width:${singleImageWidth}px;` : "";
     return `
-      <div style="position:relative;width:100%;${maxWidth}aspect-ratio:4 / 3;height:${imageHeight}px;overflow:hidden;border-radius:15px;border:1pt solid #d1d5db;background:#f3f4f6;break-inside:avoid;page-break-inside:avoid;${span}">
+      <div style="position:relative;width:100%;${maxWidth}aspect-ratio:4 / 3;overflow:hidden;border-radius:15px;border:1pt solid #d1d5db;background:#f3f4f6;break-inside:avoid;page-break-inside:avoid;${span}">
         <img src="${url}" alt="Journal photograph ${index + 1}" style="position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;object-fit:cover;object-position:center;" crossorigin="anonymous" />
       </div>`;
   }).join("");
 
   return `
     <div style="display:block;clear:both;width:100%;max-width:100%;margin:24px 0 28px;direction:${dir};break-inside:avoid;page-break-inside:avoid;">
-      <div style="display:grid;width:100%;grid-template-columns:${gridColumns};gap:${gap}px;align-items:stretch;justify-content:start;direction:${dir};">
+      <div style="display:grid;width:100%;max-width:${urls.length === 1 ? singleImageWidth : galleryMaxWidth}px;grid-template-columns:${gridColumns};gap:${gap}px;align-items:stretch;justify-content:start;direction:${dir};">
         ${imagesHTML}
       </div>
     </div>`;
