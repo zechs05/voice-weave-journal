@@ -52,8 +52,18 @@ export default function AIProviderSettings() {
       const data = await callVercelAI<AISettings>("ai-settings", { method: "GET" });
       setSettings({ ...data, models: data.models || EMPTY_MODELS });
       const saved = getSelectedAIModels();
-      const transcription = saved.transcriptionModel || data.transcriptionModel;
-      const text = saved.textModel || data.textModel;
+      const availableTranscription = data.models?.transcription || [];
+      const availableText = data.models?.text || [];
+      const transcription = availableTranscription.some((model) => model.id === saved.transcriptionModel)
+        ? saved.transcriptionModel!
+        : availableTranscription.some((model) => model.id === data.transcriptionModel)
+          ? data.transcriptionModel
+          : availableTranscription[0]?.id || data.transcriptionModel;
+      const text = availableText.some((model) => model.id === saved.textModel)
+        ? saved.textModel!
+        : availableText.some((model) => model.id === data.textModel)
+          ? data.textModel
+          : availableText[0]?.id || data.textModel;
       setSelectedTranscriptionModel(transcription);
       setSelectedTextModel(text);
       saveSelectedAIModels({ transcriptionModel: transcription, textModel: text });
