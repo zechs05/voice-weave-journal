@@ -87,13 +87,13 @@ const renderDocument = (config: ExportConfig, entries: any[]) => {
       ? `<aside class="reflection"><strong>Message from Your Soul</strong><p>${escapeHtml(entry.soul_reflection)}</p></aside>`
       : "";
     const photoMarkup = photos ? `<div class="photos">${photos}</div>` : "";
-    const magazine = layout === "magazine" ? " magazine" : "";
+    const layoutClass = layout === "magazine" ? " magazine" : layout === "continuous" ? " continuous" : "";
     const photoForward = layout === "photo-forward" && entry.photoUrls?.[0]
       ? `<img class="hero" src="${escapeHtml(entry.photoUrls[0])}" />` : "";
     const content = layout === "photo-forward" && photoMarkup
       ? (entry.photoUrls || []).slice(1, 5).map((url: string) => `<img class="entry-photo" src="${escapeHtml(url)}" />`).join("")
       : photoMarkup;
-    return `<section class="entry${magazine}" style="${layout === "continuous" ? "break-inside:avoid;margin-bottom:28px;" : ""}">${photoForward}<header><h2>${heading}</h2><div class="meta">${date}${mood}</div></header>${content}<div class="body-text">${text}</div>${reflection}${config.watermark ? '<span class="watermark">✦</span>' : ""}</section>`;
+    return `<section class="entry${layoutClass}" style="${layout === "continuous" ? "break-inside:avoid;margin-bottom:28px;" : ""}">${photoForward}<header><h2>${heading}</h2><div class="meta">${date}${mood}</div></header>${content}<div class="body-text">${text}</div>${reflection}${config.watermark ? '<span class="watermark">✦</span>' : ""}</section>`;
   }).join(layout === "continuous" ? '<div class="entry-divider"></div>' : "");
 
   const back = '<section class="back-cover"><p>"Every page is a piece of your soul."</p><span></span><small>Soul Journal</small></section>';
@@ -102,7 +102,7 @@ const renderDocument = (config: ExportConfig, entries: any[]) => {
     .cover,.back-cover{width:148mm;height:210mm;display:flex;align-items:center;justify-content:center;page-break-after:always;text-align:center;background:${cover.background};color:${cover.color};padding:18mm}
     .cover-content{width:100%}.avatar{width:24mm;height:24mm;border-radius:50%;object-fit:cover;margin:0 auto 12mm;display:block;border:1px solid rgba(255,255,255,.35)}
     .cover-subtitle{font-size:25px;letter-spacing:.18em;opacity:.85}.cover h1{font-size:25px;line-height:1.2;margin:12mm 0;font-weight:700;overflow-wrap:anywhere}.cover-year{font-size:25px;letter-spacing:.18em;opacity:.75}
-    .entry{position:relative;width:148mm;min-height:210mm;padding:16mm 13mm 16mm 16mm;page-break-after:always;background-color:#fff;background-image:${ruled};background-size:${background === "dotted" ? "12px 12px" : "auto"}}
+    .entry{position:relative;width:148mm;min-height:210mm;padding:16mm 13mm 16mm 16mm;page-break-after:always;background-color:#fff;background-image:${ruled};background-size:${background === "dotted" ? "12px 12px" : "auto"}}.entry.continuous{min-height:0;page-break-after:auto;break-inside:avoid;}
     .entry header h2{font-size:25px;margin:0 0 3mm;color:#111827}.meta{font-size:12px;color:#9ca3af;margin-bottom:6mm;font-style:italic}
     .body-text{font-size:${bodySize}px;line-height:28px;padding:4px 0;color:#374151;overflow-wrap:anywhere;white-space:normal}
     .photos{display:flex;flex-wrap:wrap;gap:3mm;margin:4mm 0}.entry-photo{width:46%;max-height:55mm;object-fit:cover;border-radius:2mm}.hero{width:100%;height:82mm;object-fit:cover;margin:-16mm -13mm 8mm;width:calc(100% + 29mm)}
@@ -188,7 +188,7 @@ serve(async (req) => {
       contentType: "application/pdf", upsert: false,
     });
     if (uploadError) throw uploadError;
-    const { data: download, error: urlError } = await admin.storage.from("generated-books").createSignedUrl(filePath, 60 * 60 * 24 * 7);
+    const { data: download, error: urlError } = await admin.storage.from("generated-books").createSignedUrl(filePath, 60 * 60 * 24 * 7, { download: filePath.split("/").pop() });
     if (urlError || !download?.signedUrl) throw urlError || new Error("Could not create the download URL.");
 
     return Response.json({ downloadUrl: download.signedUrl, fileName: filePath.split("/").pop(), entryCount: entries.length }, { headers: corsHeaders });
