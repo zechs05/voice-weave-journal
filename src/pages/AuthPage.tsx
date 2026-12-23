@@ -15,7 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { LANGUAGES, useLanguage } from "@/contexts/LanguageContext";
 import { lovable } from "@/integrations/lovable/index";
 import { z } from "zod";
-import { validateCanonicalPath } from "@/lib/canonicalPath";
+import { oauthReturnPath } from "@/lib/canonicalPath";
 
 const emailSchema = z.string().email("Please enter a valid email address");
 const passwordSchema = z.string().min(6, "Password must be at least 6 characters");
@@ -27,7 +27,7 @@ const AuthPage = () => {
   const { language, setLanguage, t } = useLanguage();
 
   const rawNext = new URLSearchParams(window.location.search).get("next");
-  const nextPath = validateCanonicalPath(rawNext, window.location.origin);
+  const nextPath = oauthReturnPath(rawNext);
 
 
   const [isLogin, setIsLogin] = useState(true);
@@ -61,7 +61,7 @@ const AuthPage = () => {
         if (error) toast({ title: t("auth.signIn"), description: error.message, variant: "destructive" });
         else navigate(nextPath ?? "/");
       } else {
-        const { error } = await signUp(email, password, displayName);
+        const { error } = await signUp(email, password, displayName, `${window.location.origin}${nextPath}`);
         if (error) toast({ title: t("auth.signUp"), description: error.message, variant: "destructive" });
         else navigate(nextPath ?? "/");
       }
@@ -263,7 +263,7 @@ const AuthPage = () => {
             onClick={async () => {
               if (nextPath) sessionStorage.setItem("post_auth_redirect", nextPath);
               const { error } = await lovable.auth.signInWithOAuth("google", {
-                redirect_uri: window.location.origin,
+                redirect_uri: `${window.location.origin}${nextPath}`,
               });
 
               if (error) {
