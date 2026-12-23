@@ -1,8 +1,9 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { getOpenRouterSettings } from "../_shared/openrouter.ts";
 
-const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
+
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -69,14 +70,15 @@ Output language: ${language}.${styleBlock}`;
       userMessage = `Please enhance this journal entry:\n\n${text}`;
     }
 
-    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+    const aiSettings = await getOpenRouterSettings();
+    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${openAIApiKey}`,
+        'Authorization': `Bearer ${aiSettings.apiKey}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'gpt-4o-mini',
+        model: aiSettings.textModel,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userMessage }
@@ -88,7 +90,7 @@ Output language: ${language}.${styleBlock}`;
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('OpenAI API error:', response.status, errorText);
+      console.error('OpenRouter API error:', response.status, errorText);
       throw new Error('UPSTREAM_AI_ERROR');
     }
 
