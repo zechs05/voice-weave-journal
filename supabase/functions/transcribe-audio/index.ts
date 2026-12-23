@@ -1,6 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { getOpenRouterSettings } from "../_shared/openrouter.ts";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -47,40 +48,27 @@ class UpstreamError extends Error {
   }
 }
 
-// Primary: built-in Lovable AI speech-to-text (auto-detects the spoken language)
-async function transcribeWithLovableAI(binaryAudio: Uint8Array, languageOverride?: string): Promise<string> {
-  const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
-  if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY is not configured');
-
-  const form = new FormData();
-  form.append('file', new Blob([binaryAudio], { type: 'audio/webm' }), 'recording.webm');
-  form.append('model', 'openai/gpt-4o-mini-transcribe');
-  // Only pass a language when the caller explicitly forces one; otherwise auto-detect
-  // so the transcript stays in the language actually spoken.
-  if (languageOverride && languageOverride !== 'auto') {
-    form.append('language', languageOverride);
-  }
-
-  const response = await fetch('https://ai.gateway.lovable.dev/v1/audio/transcriptions', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${LOVABLE_API_KEY}` },
-    body: form,
+// Primary transcription uses the administrator-configured OpenRouter model.
+async function transcribeWithOpenRouter(binaryAudio: Uint8Array, languageOverride?: string): Promise<string> {
+  const settings = await getOpenRouterSettings();
+  const bytes = btoa(String.fromCharCode(...binaryAudio));
+  const response = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + settings.apiKey, "Content-Type": "application/json" },
+    body: JSON.stringify({ model: settings.transcriptionModel, input_audio: { data: bytes, format: "webm" }, ...(languageOverride && languageOverride !== "auto" ? { language: languageOverride } : {}) }),
   });
-
   if (!response.ok) {
-    const errorText = await response.text().catch(() => '');
-    console.error('Lovable AI STT error:', response.status, errorText);
-    if (response.status === 429) throw new UpstreamError('Too many requests right now. Please try again in a moment.', 429);
-    if (response.status === 402) throw new UpstreamError('AI credits exhausted. Please add credits to continue transcribing.', 402);
-    if (response.status === 400) throw new UpstreamError('That recording could not be read. Please record again (a bit longer).', 400);
-    throw new UpstreamError('Transcription service temporarily unavailable.', 502);
+    const detail = await response.text().catch(() => "");
+    console.error("OpenRouter transcription error:", response.status, detail);
+    if (response.status === 402) throw new UpstreamError("Your OpenRouter balance or spending limit has been reached.", 402);
+    if (response.status === 429) throw new UpstreamError("OpenRouter rate limit reached. Please try again shortly.", 429);
+    throw new UpstreamError("OpenRouter transcription failed. Check the API key and selected model in AI Settings.", 502);
   }
-
   const result = await response.json();
-  console.log('Lovable AI transcription successful');
-  return result.text ?? '';
+  const transcript = result.text || result.transcription || "";
+  if (!transcript) throw new UpstreamError("The transcription service returned an empty transcript.", 502);
+  return transcript;
 }
-
 // Swahili-only fallback: ElevenLabs Scribe
 async function transcribeWithElevenLabs(binaryAudio: Uint8Array): Promise<string> {
   const ELEVENLABS_API_KEY = Deno.env.get('ELEVENLABS_API_KEY');
@@ -147,13 +135,13 @@ serve(async (req) => {
     let text: string;
     if (languageOverride === 'sw') {
       try {
-        text = await transcribeWithElevenLabs(binaryAudio);
+        text = await transcribeWithOpenRouter(binaryAudio, 'sw');
       } catch (err) {
         console.warn('ElevenLabs Swahili failed, falling back to built-in AI:', err);
-        text = await transcribeWithLovableAI(binaryAudio, 'sw');
+        text = await transcribeWithOpenRouter(binaryAudio, 'sw');
       }
     } else {
-      text = await transcribeWithLovableAI(binaryAudio, languageOverride);
+      text = await transcribeWithOpenRouter(binaryAudio, languageOverride);
     }
 
     const detected = languageOverride && languageOverride !== 'auto'
