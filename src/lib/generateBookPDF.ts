@@ -88,10 +88,10 @@ const PAGE_H_PX = Math.round(PAGE_H_MM * 3.7795 * SCALE);
 
 const getFontSizePx = (size: FontSize): { body: number; title: number; meta: number } => {
   switch (size) {
-    case "small": return { body: 12, title: 22, meta: 13 };
-    case "large": return { body: 20, title: 46, meta: 22 };
+    case "small": return { body: 12 * SCALE, title: 22 * SCALE, meta: 13 * SCALE };
+    case "large": return { body: 20 * SCALE, title: 46 * SCALE, meta: 22 * SCALE };
     case "medium":
-    default: return { body: 18, title: 32, meta: 16 };
+    default: return { body: 18 * SCALE, title: 32 * SCALE, meta: 16 * SCALE };
   }
 };
 
@@ -102,10 +102,10 @@ const getEntryTypographyStyle = (size: FontSize): string => {
 
 const getCoverFontSizes = (size: FontSize): { subtitle: number; title: number; year: number; avatar: number } => {
   switch (size) {
-    case "small": return { subtitle: 28, title: 80, year: 24, avatar: 200 };
-    case "large": return { subtitle: 44, title: 128, year: 38, avatar: 280 };
+    case "small": return { subtitle: 28 * SCALE, title: 80 * SCALE, year: 24 * SCALE, avatar: 200 * SCALE };
+    case "large": return { subtitle: 44 * SCALE, title: 128 * SCALE, year: 38 * SCALE, avatar: 280 * SCALE };
     case "medium":
-    default: return { subtitle: 36, title: 100, year: 30, avatar: 240 };
+    default: return { subtitle: 36 * SCALE, title: 100 * SCALE, year: 30 * SCALE, avatar: 240 * SCALE };
   }
 };
 
@@ -275,10 +275,10 @@ const buildSoulReflectionHTML = (reflection: string, fontSize: number): string =
   return `
     <div style="margin-top:28px;padding:16px 20px;border-radius:14px;background:linear-gradient(135deg, rgba(139,92,246,0.08), rgba(236,72,153,0.06));border:1px solid rgba(139,92,246,0.15);">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-        <span style="font-size:14px;">✨</span>
-        <span style="font-size:${fontSize - 4}px;font-weight:600;color:#7c3aed;letter-spacing:0.04em;">Message from Your Soul</span>
+        <span style="font-size:${14 * SCALE}px;">✨</span>
+        <span style="font-size:${fontSize - 4 * SCALE}px;font-weight:600;color:#7c3aed;letter-spacing:0.04em;">Message from Your Soul</span>
       </div>
-      <p style="font-size:${fontSize - 1}px;line-height:1.7;color:#4b5563;font-style:italic;">"${escapeHtml(reflection)}"</p>
+      <p style="font-size:${fontSize - 1 * SCALE}px;line-height:1.7;color:#4b5563;font-style:italic;">"${escapeHtml(reflection)}"</p>
     </div>`;
 };
 
@@ -308,9 +308,9 @@ const buildCoverHTML = (config: BookConfig, fontCSS: string, fontImportUrl: stri
     decorations = stars;
   } else if (config.cover === "botanical") {
     decorations = `
-      <div style="position:absolute;top:40px;left:40px;font-size:80px;color:rgba(22,163,74,0.15);">❀</div>
-      <div style="position:absolute;bottom:40px;right:40px;font-size:60px;color:rgba(22,163,74,0.15);transform:rotate(45deg);">✿</div>
-      <div style="position:absolute;top:25%;right:50px;font-size:50px;color:rgba(22,163,74,0.08);">🌿</div>`;
+      <div style="position:absolute;top:40px;left:40px;font-size:${80 * SCALE}px;color:rgba(22,163,74,0.15);">❀</div>
+      <div style="position:absolute;bottom:40px;right:40px;font-size:${60 * SCALE}px;color:rgba(22,163,74,0.15);transform:rotate(45deg);">✿</div>
+      <div style="position:absolute;top:25%;right:50px;font-size:${50 * SCALE}px;color:rgba(22,163,74,0.08);">🌿</div>`;
   }
 
   const avatarHTML = config.showAvatar && config.avatarUrl
@@ -345,7 +345,7 @@ const buildEntryPageHTML = (
 ): string => {
   const bgSVG = getPageBackgroundHTML(config.background, PAGE_W_PX, PAGE_H_PX);
   const watermarkHTML = config.watermark
-    ? `<div style="position:absolute;bottom:30px;right:36px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
+    ? `<div style="position:absolute;bottom:30px;right:36px;font-size:${24 * SCALE}px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
     : "";
   const fs = getFontSizePx(config.fontSize || "medium");
   const entryTypography = getEntryTypographyStyle(config.fontSize || "medium");
@@ -533,11 +533,11 @@ const buildEntryByLayout = (
 const buildBackCoverHTML = (fontCSS: string, fontImportUrl: string): string => {
   const inner = `
     <div style="width:100%;height:100%;background:#f5f5f4;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-      <div style="font-size:18px;font-style:italic;color:#78716c;text-align:center;max-width:320px;margin-bottom:24px;line-height:1.6;">
+      <div style="font-size:${18 * SCALE}px;font-style:italic;color:#78716c;text-align:center;max-width:320px;margin-bottom:24px;line-height:1.6;">
         "Every page is a piece of your soul."
       </div>
       <div style="width:50px;height:1px;background:#d6d3d1;margin-bottom:16px;"></div>
-      <div style="font-size:10px;color:#a8a29e;letter-spacing:0.12em;">Soul Journal · ${new Date().getFullYear()}</div>
+      <div style="font-size:${10 * SCALE}px;color:#a8a29e;letter-spacing:0.12em;">Soul Journal · ${new Date().getFullYear()}</div>
     </div>`;
 
   return buildPageHTML(inner, fontCSS, fontImportUrl);
