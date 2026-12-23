@@ -4,6 +4,7 @@ import { detectLanguage, getOpenRouterConfig, readOpenRouterError } from "./_lib
 type Body = { audio?: string; languageOverride?: string; model?: string };
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (handleCors(req, res)) return;
   if (req.method !== "POST") return methodNotAllowed(res, ["POST"]);
 
   try {
