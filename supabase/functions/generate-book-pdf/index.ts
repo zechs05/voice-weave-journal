@@ -171,8 +171,17 @@ serve(async (req) => {
     renderUrl.searchParams.set("token", browserlessToken);
     const pdfResponse = await fetch(renderUrl.toString(), {
       method: "POST",
-      headers: { "Content-Type": "text/html", "Cache-Control": "no-cache" },
-      body: html,
+      headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
+      body: JSON.stringify({
+        html,
+        options: {
+          format: "A5",
+          printBackground: true,
+          preferCSSPageSize: true,
+          margin: { top: "0", right: "0", bottom: "0", left: "0" },
+        },
+        waitForTimeout: 1000,
+      }),
     });
     if (!pdfResponse.ok) {
       console.error("PDF renderer failed:", pdfResponse.status, await pdfResponse.text());
