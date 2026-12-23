@@ -1,4 +1,4 @@
-import { authenticate, handleCors, methodNotAllowed, readBody, type ApiRequest, type ApiResponse } from "./_lib/http";
+import { authenticate, handleCors, methodNotAllowed, readBody, type ApiRequest, type ApiResponse } from "./_lib/http.js";
 
 type Body = { audio?: string; format?: string; languageOverride?: string };
 
