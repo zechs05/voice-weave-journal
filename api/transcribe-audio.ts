@@ -31,6 +31,58 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       return res.status(413).json({ error: "Recording is too large. Please record a shorter note." });
     }
 
+    // Validate the reconstructed WAV before forwarding it. Log metadata only,
+    // never audio bytes, transcripts, authorization headers, or API keys.
+    if (
+      audioBuffer.length < 44 ||
+      audioBuffer.toString("ascii", 0, 4) !== "RIFF" ||
+      audioBuffer.toString("ascii", 8, 12) !== "WAVE" ||
+      audioBuffer.toString("ascii", 12, 16) !== "fmt " ||
+      audioBuffer.toString("ascii", 36, 40) !== "data"
+    ) {
+      console.error("ASR payload validation failed: invalid WAV container", {
+        byteLength: audioBuffer.length,
+      });
+      return res.status(400).json({ error: "The recording did not arrive as a valid WAV file. Please record again." });
+    }
+
+    const wavFormat = audioBuffer.readUInt16LE(20);
+    const wavChannels = audioBuffer.readUInt16LE(22);
+    const wavSampleRate = audioBuffer.readUInt32LE(24);
+    const wavBitsPerSample = audioBuffer.readUInt16LE(34);
+    const wavDataBytes = audioBuffer.readUInt32LE(40);
+    const wavDurationSeconds = wavSampleRate > 0 && wavChannels > 0 && wavBitsPerSample > 0
+      ? wavDataBytes / (wavSampleRate * wavChannels * (wavBitsPerSample / 8))
+      : 0;
+
+    console.info("ASR WAV payload received", {
+      byteLength: audioBuffer.length,
+      format: wavFormat,
+      channels: wavChannels,
+      sampleRate: wavSampleRate,
+      bitsPerSample: wavBitsPerSample,
+      dataBytes: wavDataBytes,
+      durationSeconds: Number(wavDurationSeconds.toFixed(2)),
+    });
+
+    if (
+      wavFormat !== 1 ||
+      wavChannels !== 1 ||
+      wavSampleRate !== 16000 ||
+      wavBitsPerSample !== 16 ||
+      wavDataBytes + 44 !== audioBuffer.length
+    ) {
+      console.error("ASR WAV payload has unexpected PCM properties", {
+        format: wavFormat,
+        channels: wavChannels,
+        sampleRate: wavSampleRate,
+        bitsPerSample: wavBitsPerSample,
+        dataBytes: wavDataBytes,
+        actualDataBytes: audioBuffer.length - 44,
+      });
+      return res.status(400).json({ error: "The recording format was not prepared correctly. Please record again." });
+    }
+
     const form = new FormData();
     form.append("file", new Blob([audioBuffer], { type: "audio/wav" }), "recording.wav");
 
