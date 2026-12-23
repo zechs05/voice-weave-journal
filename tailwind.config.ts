@@ -15,8 +15,8 @@ export default {
     extend: {
       fontFamily: {
         sans: ['var(--app-font)', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
-        display: ['var(--app-display-font)', 'Playfair Display', 'Crimson Pro', 'Georgia', 'serif'],
-        journal: ['var(--app-display-font)', 'Crimson Pro', 'Georgia', 'serif'],
+        display: ['var(--app-display-font)', 'var(--app-font)', 'sans-serif'],
+        journal: ['var(--app-display-font)', 'var(--app-font)', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",
