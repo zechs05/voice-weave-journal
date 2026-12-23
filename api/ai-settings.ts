@@ -41,11 +41,13 @@ function isTextModel(model: OpenRouterModel): boolean {
 }
 
 function isAudioInputModel(model: OpenRouterModel): boolean {
-  return (model.architecture?.input_modalities ?? []).includes("audio");
+  const input = model.architecture?.input_modalities ?? [];
+  const output = model.architecture?.output_modalities ?? [];
+  return input.includes("audio") && output.includes("transcription");
 }
 
-async function fetchModels(apiKey: string): Promise<OpenRouterModel[]> {
-  const response = await fetch("https://openrouter.ai/api/v1/models", {
+async function fetchModels(apiKey: string, modality: "text" | "transcription"): Promise<OpenRouterModel[]> {
+  const response = await fetch(`https://openrouter.ai/api/v1/models?output_modalities=${modality}`, {
     method: "GET",
     headers: { Authorization: `Bearer ${apiKey}` },
   });
@@ -80,12 +82,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     if (req.method === "GET") {
-      const models = await fetchModels(config.apiKey);
-      const textModels = models
+      const [textCatalog, transcriptionCatalog] = await Promise.all([
+        fetchModels(config.apiKey, "text"),
+        fetchModels(config.apiKey, "transcription"),
+      ]);
+      const textModels = textCatalog
         .filter(isTextModel)
         .map(modelOption)
         .sort((a, b) => a.name.localeCompare(b.name));
-      const transcriptionModels = models
+      const transcriptionModels = transcriptionCatalog
         .filter(isAudioInputModel)
         .map(modelOption)
         .sort((a, b) => a.name.localeCompare(b.name));
