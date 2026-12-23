@@ -22,8 +22,21 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
 
     // NOTE: we intentionally do NOT send the app UI language. The transcript must
     // stay in the language actually spoken; translation happens later on demand.
+    const mimeType = (audioBlob.type || "").toLowerCase();
+    const format = mimeType.includes("mp4") || mimeType.includes("m4a")
+      ? "m4a"
+      : mimeType.includes("ogg")
+        ? "ogg"
+        : mimeType.includes("wav")
+          ? "wav"
+          : mimeType.includes("mpeg") || mimeType.includes("mp3")
+            ? "mp3"
+            : mimeType.includes("aac")
+              ? "aac"
+              : "webm";
+
     const data = await callVercelAI<{ text: string; language?: string | null }>("transcribe-audio", {
-      body: { audio: base64Audio, languageOverride },
+      body: { audio: base64Audio, format, languageOverride },
     });
     return { text: data.text, detectedLanguage: data.language ?? null };
   };
