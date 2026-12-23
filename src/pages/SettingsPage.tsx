@@ -21,6 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import BottomNav from "@/components/BottomNav";
+import AIProviderSettings from "@/components/AIProviderSettings";
 import AppLanguageSwitcher from "@/components/AppLanguageSwitcher";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
@@ -257,6 +258,8 @@ const SettingsPage = () => {
             </div>
           </SectionCard>
         </motion.div>
+
+        {isAdmin && <AIProviderSettings />}
 
         {isAdmin && (
           <motion.button
