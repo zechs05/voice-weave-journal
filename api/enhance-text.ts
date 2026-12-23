@@ -6,7 +6,7 @@ type Body = {
   tone?: string;
   customPrompt?: string;
   language?: string;
-  styleSamples?: string[];
+  styleSamples?: string[];\n  model?: string;
 };
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
@@ -62,11 +62,11 @@ Output language: ${language}.${styleBlock}`;
       userMessage = `Please enhance this journal entry:\n\n${text}`;
     }
 
-    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const selectedModel = typeof body.model === "string" && /^[a-zA-Z0-9._:/-]{1,180}$/.test(body.model) ? body.model : config.textModel;\n    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: config.textModel,
+        model: selectedModel,
         messages: [{ role: "system", content: systemPrompt }, { role: "user", content: userMessage }],
         max_tokens: customPrompt ? 100 : 2000,
         temperature: customPrompt ? 0.8 : 0.7,
