@@ -8,35 +8,74 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
     audioBlob: Blob,
     languageOverride?: string
   ): Promise<{ text: string; detectedLanguage: string | null }> => {
-    // Convert blob to base64
+    // DeepSeek ASR accepts 16-bit PCM WAV or Ogg Opus. Convert iPhone Safari
+    // recordings to mono 16 kHz WAV before sending them to the Vercel API.
+    const audioContext = new AudioContext();
+    let decoded: AudioBuffer;
+    try {
+      decoded = await audioContext.decodeAudioData(await audioBlob.arrayBuffer());
+    } catch {
+      throw new Error("Your browser could not decode this recording. Please record again.");
+    } finally {
+      await audioContext.close();
+    }
+
+    if (decoded.duration > 90) {
+      throw new Error("Please keep recordings to 90 seconds or less for this test.");
+    }
+
+    const targetRate = 16000;
+    const outputLength = Math.ceil(decoded.duration * targetRate);
+    const mono = new Float32Array(outputLength);
+    for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
+      const source = decoded.getChannelData(channel);
+      const ratio = decoded.sampleRate / targetRate;
+      for (let i = 0; i < outputLength; i++) {
+        const sourceIndex = i * ratio;
+        const left = Math.floor(sourceIndex);
+        const right = Math.min(left + 1, source.length - 1);
+        const fraction = sourceIndex - left;
+        mono[i] += ((source[left] || 0) * (1 - fraction) + (source[right] || 0) * fraction) / decoded.numberOfChannels;
+      }
+    }
+
+    const wavBuffer = new ArrayBuffer(44 + outputLength * 2);
+    const view = new DataView(wavBuffer);
+    const writeString = (offset: number, value: string) => {
+      for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i));
+    };
+    writeString(0, "RIFF");
+    view.setUint32(4, 36 + outputLength * 2, true);
+    writeString(8, "WAVE");
+    writeString(12, "fmt ");
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, targetRate, true);
+    view.setUint32(28, targetRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeString(36, "data");
+    view.setUint32(40, outputLength * 2, true);
+    for (let i = 0; i < outputLength; i++) {
+      const sample = Math.max(-1, Math.min(1, mono[i]));
+      view.setInt16(44 + i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+    }
+
+    const wavBlob = new Blob([wavBuffer], { type: "audio/wav" });
     const reader = new FileReader();
     const base64Promise = new Promise<string>((resolve, reject) => {
       reader.onloadend = () => {
-        const base64 = (reader.result as string).split(',')[1];
-        resolve(base64);
+        const result = reader.result as string;
+        resolve(result.split(",")[1] || "");
       };
-      reader.onerror = reject;
+      reader.onerror = () => reject(new Error("Unable to prepare the recording for transcription."));
     });
-    reader.readAsDataURL(audioBlob);
+    reader.readAsDataURL(wavBlob);
     const base64Audio = await base64Promise;
 
-    // NOTE: we intentionally do NOT send the app UI language. The transcript must
-    // stay in the language actually spoken; translation happens later on demand.
-    const mimeType = (audioBlob.type || "").toLowerCase();
-    const format = mimeType.includes("mp4") || mimeType.includes("m4a")
-      ? "m4a"
-      : mimeType.includes("ogg")
-        ? "ogg"
-        : mimeType.includes("wav")
-          ? "wav"
-          : mimeType.includes("mpeg") || mimeType.includes("mp3")
-            ? "mp3"
-            : mimeType.includes("aac")
-              ? "aac"
-              : "webm";
-
     const data = await callVercelAI<{ text: string; language?: string | null }>("transcribe-audio", {
-      body: { audio: base64Audio, format, languageOverride },
+      body: { audio: base64Audio, format: "wav", languageOverride },
     });
     return { text: data.text, detectedLanguage: data.language ?? null };
   };
