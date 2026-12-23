@@ -1,4 +1,4 @@
-import { authenticate, methodNotAllowed, readBody, type ApiRequest, type ApiResponse } from "./_lib/http";
+import { authenticate, handleCors, methodNotAllowed, readBody, type ApiRequest, type ApiResponse } from "./_lib/http";
 import { detectLanguage, getOpenRouterConfig, readOpenRouterError } from "./_lib/openrouter";
 
 type Body = { audio?: string; languageOverride?: string; model?: string };
