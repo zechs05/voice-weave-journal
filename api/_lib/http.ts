@@ -60,7 +60,7 @@ export async function authenticate(
   req: ApiRequest
 ): Promise<{ user: User; supabase: SupabaseClient } | null> {
   const authorization = headerValue(req.headers.authorization);
-  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
   const url = headerValue(req.headers["x-supabase-url"]);
   const anonKey = headerValue(req.headers["x-supabase-key"]);
 
