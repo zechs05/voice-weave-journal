@@ -88,10 +88,10 @@ const PAGE_H_PX = Math.round(PAGE_H_MM * 3.7795 * SCALE);
 
 const getFontSizePx = (size: FontSize): { body: number; title: number; meta: number } => {
   switch (size) {
-    case "small": return { body: 11, title: 22, meta: 13 };
-    case "large": return { body: 15, title: 46, meta: 22 };
+    case "small": return { body: 12, title: 22, meta: 13 };
+    case "large": return { body: 20, title: 46, meta: 22 };
     case "medium":
-    default: return { body: 13, title: 32, meta: 16 };
+    default: return { body: 18, title: 32, meta: 16 };
   }
 };
 
