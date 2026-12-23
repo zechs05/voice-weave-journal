@@ -56,19 +56,19 @@ const coverTextColors: Record<CoverTemplate, string> = {
 
 const getPageBackgroundHTML = (bg: PageBackground, w: number, h: number): string => {
   if (bg === "lined") {
-    const spacing = 28;
+    const spacing = cssPx(28);
     let lines = "";
     for (let y = spacing; y < h; y += spacing) {
-      lines += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="rgba(147,197,253,0.25)" stroke-width="1"/>`;
+      lines += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="rgba(147,197,253,0.25)" stroke-width="${cssPx(1)}"/>`;
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" style="position:absolute;top:0;left:0;z-index:0;">${lines}</svg>`;
   }
   if (bg === "dotted") {
-    const spacing = 16;
+    const spacing = cssPx(16);
     let dots = "";
     for (let y = spacing; y < h; y += spacing) {
       for (let x = spacing; x < w; x += spacing) {
-        dots += `<circle cx="${x}" cy="${y}" r="1.2" fill="rgba(120,120,120,0.18)"/>`;
+        dots += `<circle cx="${x}" cy="${y}" r="${cssPx(1.2)}" fill="rgba(120,120,120,0.18)"/>`;
       }
     }
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" style="position:absolute;top:0;left:0;z-index:0;">${dots}</svg>`;
@@ -85,8 +85,6 @@ const CSS_PX_PER_MM = 96 / 25.4;
 const SCALE = 4;
 const PAGE_W_PX = Math.round(PAGE_W_MM * CSS_PX_PER_MM);
 const PAGE_H_PX = Math.round(PAGE_H_MM * CSS_PX_PER_MM);
-const PAGE_W_CANVAS_PX = PAGE_W_PX * SCALE;
-const PAGE_H_CANVAS_PX = PAGE_H_PX * SCALE;
 const cssPx = (value: number): number => value / SCALE;
 
 const getFontSizePx = (size: FontSize): { body: number; title: number; meta: number } => {
@@ -301,14 +299,14 @@ const buildCoverHTML = (config: BookConfig, fontCSS: string, fontImportUrl: stri
     let stars = "";
     for (let i = 0; i < 30; i++) {
       const t = 5 + Math.random() * 90, l = 5 + Math.random() * 90, s = 1 + Math.random() * 3;
-      stars += `<div style="position:absolute;top:${t}%;left:${l}%;width:${s}px;height:${s}px;background:rgba(255,255,255,0.4);border-radius:50%;"></div>`;
+      stars += `<div style="position:absolute;top:${t}%;left:${l}%;width:${cssPx(s)}px;height:${cssPx(s)}px;background:rgba(255,255,255,0.4);border-radius:50%;"></div>`;
     }
     decorations = stars;
   } else if (config.cover === "botanical") {
     decorations = `
-      <div style="position:absolute;top:${cssPx(40)}px;left:${cssPx(40)}px;font-size:${cssPx(80)}px;color:rgba(22,163,74,0.15);">❀</div>
-      <div style="position:absolute;bottom:${cssPx(40)}px;right:${cssPx(40)}px;font-size:${cssPx(60)}px;color:rgba(22,163,74,0.15);transform:rotate(45deg);">✿</div>
-      <div style="position:absolute;top:25%;right:${cssPx(50)}px;font-size:${cssPx(50)}px;color:rgba(22,163,74,0.08);">🌿</div>`;
+      <div style="position:absolute;top:${cssPx(40)}px;left:${cssPx(40)}px;font-size:80px;color:rgba(22,163,74,0.15);">❀</div>
+      <div style="position:absolute;bottom:${cssPx(40)}px;right:${cssPx(40)}px;font-size:60px;color:rgba(22,163,74,0.15);transform:rotate(45deg);">✿</div>
+      <div style="position:absolute;top:25%;right:${cssPx(50)}px;font-size:50px;color:rgba(22,163,74,0.08);">🌿</div>`;
   }
 
   const avatarHTML = config.showAvatar && config.avatarUrl
@@ -343,7 +341,7 @@ const buildEntryPageHTML = (
 ): string => {
   const bgSVG = getPageBackgroundHTML(config.background, PAGE_W_PX, PAGE_H_PX);
   const watermarkHTML = config.watermark
-    ? `<div style="position:absolute;bottom:${cssPx(30)}px;right:${cssPx(36)}px;font-size:${cssPx(24)}px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
+    ? `<div style="position:absolute;bottom:${cssPx(30)}px;right:${cssPx(36)}px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
     : "";
   const fs = getFontSizePx(config.fontSize || "medium");
   const entryTypography = getEntryTypographyStyle(config.fontSize || "medium");
@@ -531,11 +529,11 @@ const buildEntryByLayout = (
 const buildBackCoverHTML = (fontCSS: string, fontImportUrl: string): string => {
   const inner = `
     <div style="width:100%;height:100%;background:#f5f5f4;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-      <div style="font-size:${cssPx(18)}px;font-style:italic;color:#78716c;text-align:center;max-width:${cssPx(320)}px;margin-bottom:${cssPx(24)}px;line-height:1.6;">
+      <div style="font-size:18px;font-style:italic;color:#78716c;text-align:center;max-width:${cssPx(320)}px;margin-bottom:${cssPx(24)}px;line-height:1.6;">
         "Every page is a piece of your soul."
       </div>
       <div style="width:${cssPx(50)}px;height:${cssPx(1)}px;background:#d6d3d1;margin-bottom:${cssPx(16)}px;"></div>
-      <div style="font-size:${cssPx(10)}px;color:#a8a29e;letter-spacing:0.12em;">Soul Journal · ${new Date().getFullYear()}</div>
+      <div style="font-size:10px;color:#a8a29e;letter-spacing:0.12em;">Soul Journal · ${new Date().getFullYear()}</div>
     </div>`;
 
   return buildPageHTML(inner, fontCSS, fontImportUrl);
