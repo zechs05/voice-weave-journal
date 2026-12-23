@@ -228,34 +228,33 @@ const addCanvasToPDF = (pdf: jsPDF, canvas: HTMLCanvasElement, addNewPage: boole
 const buildImageGalleryHTML = (photoUrls: string[], photoSize: PhotoSize, isRTL: boolean): string => {
   if (!photoUrls || photoUrls.length === 0) return "";
 
-  const count = Math.min(photoUrls.length, 5);
   const urls = photoUrls.slice(0, 5);
   const dims = getPhotoDimensions(photoSize);
-  const dir = isRTL ? 'rtl' : 'ltr';
+  const dir = isRTL ? "rtl" : "ltr";
+  const gap = photoSize === "small" ? 8 : 12;
+  const imageHeight = Math.round(dims.h * 1.35);
+  const singleImageWidth = Math.min(dims.w * 2.2, PAGE_W_PX - 160);
 
-  // Determine layout based on count
-  let gridStyle = "";
-  let imgStyle = `border-radius:15px;border:1pt solid #d1d5db;object-fit:cover;`;
+  // Use a fixed grid with explicit image frames. Each frame reserves its space
+  // before the image loads, preserving the surrounding text flow and proportions.
+  const columns = urls.length === 1 ? 1 : 2;
+  const gridColumns = urls.length === 1
+    ? `minmax(0, ${singleImageWidth}px)`
+    : "repeat(2, minmax(0, 1fr))";
 
-  if (count <= 2) {
-    // Single row, larger images
-    const imgW = count === 1 ? Math.min(dims.w * 2.2, PAGE_W_PX - 160) : dims.w * 1.4;
-    const imgH = count === 1 ? dims.h * 2 : dims.h * 1.4;
-    gridStyle = `display:flex;justify-content:flex-start;flex-wrap:wrap;gap:12px;direction:${dir};`;
-    imgStyle += `display:block;width:${imgW}px;max-width:100%;height:${imgH}px;`;
-  } else {
-    // 2-column masonry grid for 3-5 images
-    gridStyle = `display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;justify-items:stretch;direction:${dir};`;
-    imgStyle += `display:block;width:100%;max-width:100%;height:${dims.h * 1.2}px;`;
-  }
-
-  const imagesHTML = urls.map(url =>
-    `<img src="${url}" style="${imgStyle}" crossorigin="anonymous" />`
-  ).join("");
+  const imagesHTML = urls.map((url, index) => {
+    const isLastOddImage = urls.length > 2 && urls.length % 2 === 1 && index === urls.length - 1;
+    const span = isLastOddImage ? "grid-column:1 / -1;" : "";
+    const maxWidth = urls.length === 1 ? `max-width:${singleImageWidth}px;` : "";
+    return `
+      <div style="position:relative;width:100%;${maxWidth}aspect-ratio:4 / 3;height:${imageHeight}px;overflow:hidden;border-radius:15px;border:1pt solid #d1d5db;background:#f3f4f6;break-inside:avoid;page-break-inside:avoid;${span}">
+        <img src="${url}" alt="Journal photograph ${index + 1}" style="position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;object-fit:cover;object-position:center;" crossorigin="anonymous" />
+      </div>`;
+  }).join("");
 
   return `
-    <div style="width:100%;max-width:100%;margin:24px 0 28px;text-align:start;direction:${dir};">
-      <div style="width:100%;${gridStyle}align-items:center;">
+    <div style="display:block;clear:both;width:100%;max-width:100%;margin:24px 0 28px;direction:${dir};break-inside:avoid;page-break-inside:avoid;">
+      <div style="display:grid;width:100%;grid-template-columns:${gridColumns};gap:${gap}px;align-items:stretch;justify-content:start;direction:${dir};">
         ${imagesHTML}
       </div>
     </div>`;
