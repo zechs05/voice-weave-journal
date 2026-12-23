@@ -76,15 +76,18 @@ const getPageBackgroundHTML = (bg: PageBackground, w: number, h: number): string
   return "";
 };
 
-// A5 dimensions in mm
+// A5 dimensions in mm.
 const PAGE_W_MM = 148;
 const PAGE_H_MM = 210;
-// Render at 300 DPI for print quality (300 / 72 ≈ 4.17 ×).
-// 1mm = 3.7795 CSS px; multiplying by SCALE pushes the underlying canvas
-// to true print resolution while jsPDF still places it on an A5 page.
+// The HTML layout uses standard CSS pixels for A5. html2canvas creates a
+// four-times larger raster for print quality without changing CSS typography.
+const CSS_PX_PER_MM = 96 / 25.4;
 const SCALE = 4;
-const PAGE_W_PX = Math.round(PAGE_W_MM * 3.7795 * SCALE);
-const PAGE_H_PX = Math.round(PAGE_H_MM * 3.7795 * SCALE);
+const PAGE_W_PX = Math.round(PAGE_W_MM * CSS_PX_PER_MM);
+const PAGE_H_PX = Math.round(PAGE_H_MM * CSS_PX_PER_MM);
+const PAGE_W_CANVAS_PX = PAGE_W_PX * SCALE;
+const PAGE_H_CANVAS_PX = PAGE_H_PX * SCALE;
+const cssPx = (value: number): number => value / SCALE;
 
 const getFontSizePx = (size: FontSize): { body: number; title: number; meta: number } => {
   switch (size) {
@@ -101,7 +104,7 @@ const getEntryTypographyStyle = (size: FontSize): string => {
 };
 
 const getCoverFontSizes = (_size: FontSize): { subtitle: number; title: number; year: number; avatar: number } => {
-  return { subtitle: 68, title: 68, year: 68, avatar: 240 };
+  return { subtitle: 68, title: 68, year: 68, avatar: 60 };
 };
 
 const buildPageHTML = (innerContent: string, fontCSS: string, fontImportUrl: string, bodyFontSize = 18): string => {
@@ -113,9 +116,9 @@ const buildPageHTML = (innerContent: string, fontCSS: string, fontImportUrl: str
   html, body { font-size: var(--print-body-font-size) !important; }
   body { width: ${PAGE_W_PX}px; height: ${PAGE_H_PX}px; overflow: hidden; font-family: ${fontCSS}; word-spacing: 0.15em; letter-spacing: 0.01em; }
   .pdf-entry-body, .entry-content, .journal-entry-content, .entry-body { display:block; font-size:var(--print-body-font-size) !important; line-height:1.9; color:#374151; overflow-wrap:anywhere; }
-  .pdf-image-gallery { display:block; clear:both; width:100%; max-width:100%; margin:24px 0 28px; break-inside:avoid; page-break-inside:avoid; }
+  .pdf-image-gallery { display:block; clear:both; width:100%; max-width:100%; margin:${cssPx(24)}px 0 ${cssPx(28)}px; break-inside:avoid; page-break-inside:avoid; }
   .pdf-image-grid { display:grid; width:100%; align-items:stretch; justify-content:start; }
-  .pdf-image-frame { position:relative; width:100%; aspect-ratio:4 / 3; overflow:hidden; border-radius:15px; border:1pt solid #d1d5db; background:#f3f4f6; break-inside:avoid; page-break-inside:avoid; }
+  .pdf-image-frame { position:relative; width:100%; aspect-ratio:4 / 3; overflow:hidden; border-radius:${cssPx(15)}px; border:1pt solid #d1d5db; background:#f3f4f6; break-inside:avoid; page-break-inside:avoid; }
   .pdf-image-frame img { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:100%; object-fit:cover; object-position:center; }
   .pdf-hero-image { display:block; width:100%; height:100%; object-fit:cover; object-position:center; }
 </style></head><body>${innerContent}</body></html>`;
@@ -165,7 +168,7 @@ const preloadEntryImages = async (entries: JournalEntry[]): Promise<JournalEntry
 
 const renderHTMLToCanvas = async (html: string): Promise<HTMLCanvasElement> => {
   const iframe = document.createElement("iframe");
-  iframe.style.cssText = `position:fixed;left:-9999px;top:0;width:${PAGE_W_PX}px;height:${PAGE_H_PX}px;border:none;opacity:0;`;
+  iframe.style.cssText = `position:fixed;left:-${cssPx(9999)}px;top:0;width:${PAGE_W_PX}px;height:${PAGE_H_PX}px;border:none;opacity:0;`;
   document.body.appendChild(iframe);
 
   try {
@@ -203,7 +206,7 @@ const renderHTMLToCanvas = async (html: string): Promise<HTMLCanvasElement> => {
     return await html2canvas(iframeDoc.body, {
       width: PAGE_W_PX,
       height: PAGE_H_PX,
-      scale: 1,
+      scale: SCALE,
       useCORS: true,
       allowTaint: false,
       logging: false,
@@ -234,10 +237,10 @@ const buildImageGalleryHTML = (photoUrls: string[], photoSize: PhotoSize, isRTL:
   const urls = photoUrls.slice(0, 5);
   const dims = getPhotoDimensions(photoSize);
   const dir = isRTL ? "rtl" : "ltr";
-  const gap = photoSize === "small" ? 8 : 12;
+  const gap = cssPx(photoSize === "small" ? 8 : 12);
   const imageHeight = Math.round(dims.h * 1.35);
-  const singleImageWidth = Math.min(dims.w * 2.2, PAGE_W_PX - 160);
-  const galleryMaxWidth = Math.min(dims.w * 2.8 + gap, PAGE_W_PX - 160);
+  const singleImageWidth = Math.min(dims.w * 2.2, PAGE_W_PX - 40);
+  const galleryMaxWidth = Math.min(dims.w * 2.8 + gap, PAGE_W_PX - 40);
 
   // Use a fixed grid with explicit image frames. Each frame reserves its space
   // before the image loads, preserving the surrounding text flow and proportions.
@@ -268,12 +271,12 @@ const buildImageGalleryHTML = (photoUrls: string[], photoSize: PhotoSize, isRTL:
 const buildSoulReflectionHTML = (reflection: string, fontSize: number): string => {
   if (!reflection) return "";
   return `
-    <div style="margin-top:28px;padding:16px 20px;border-radius:14px;background:linear-gradient(135deg, rgba(139,92,246,0.08), rgba(236,72,153,0.06));border:1px solid rgba(139,92,246,0.15);">
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
-        <span style="font-size:${14 * SCALE}px;">✨</span>
+    <div style="margin-top:${cssPx(28)}px;padding:${cssPx(16)}px ${cssPx(20)}px;border-radius:${cssPx(14)}px;background:linear-gradient(135deg, rgba(139,92,246,0.08), rgba(236,72,153,0.06));border:${cssPx(1)}px solid rgba(139,92,246,0.15);">
+      <div style="display:flex;align-items:center;gap:${cssPx(8)}px;margin-bottom:${cssPx(8)}px;">
+        <span style="font-size:14px;">✨</span>
         <span style="font-size:68px !important;font-weight:600;color:#7c3aed;letter-spacing:0.04em;">Message from Your Soul</span>
       </div>
-      <p style="font-size:${fontSize}px;line-height:1.7;color:#4b5563;font-style:italic;">"${escapeHtml(reflection)}"</p>
+      <p style="font-size:${fontSize}px !important;line-height:1.7;color:#4b5563;font-style:italic;">"${escapeHtml(reflection)}"</p>
     </div>`;
 };
 
@@ -292,8 +295,8 @@ const buildCoverHTML = (config: BookConfig, fontCSS: string, fontImportUrl: stri
   let decorations = "";
   if (config.cover === "nebula") {
     decorations = `
-      <div style="position:absolute;top:0;right:0;width:300px;height:300px;background:rgba(255,255,255,0.08);border-radius:50%;filter:blur(80px);"></div>
-      <div style="position:absolute;bottom:0;left:0;width:400px;height:400px;background:rgba(236,72,153,0.15);border-radius:50%;filter:blur(80px);"></div>`;
+      <div style="position:absolute;top:0;right:0;width:${cssPx(300)}px;height:${cssPx(300)}px;background:rgba(255,255,255,0.08);border-radius:50%;filter:blur(${cssPx(80)}px);"></div>
+      <div style="position:absolute;bottom:0;left:0;width:${cssPx(400)}px;height:${cssPx(400)}px;background:rgba(236,72,153,0.15);border-radius:50%;filter:blur(${cssPx(80)}px);"></div>`;
   } else if (config.cover === "midnight") {
     let stars = "";
     for (let i = 0; i < 30; i++) {
@@ -303,28 +306,28 @@ const buildCoverHTML = (config: BookConfig, fontCSS: string, fontImportUrl: stri
     decorations = stars;
   } else if (config.cover === "botanical") {
     decorations = `
-      <div style="position:absolute;top:40px;left:40px;font-size:${80 * SCALE}px;color:rgba(22,163,74,0.15);">❀</div>
-      <div style="position:absolute;bottom:40px;right:40px;font-size:${60 * SCALE}px;color:rgba(22,163,74,0.15);transform:rotate(45deg);">✿</div>
-      <div style="position:absolute;top:25%;right:50px;font-size:${50 * SCALE}px;color:rgba(22,163,74,0.08);">🌿</div>`;
+      <div style="position:absolute;top:${cssPx(40)}px;left:${cssPx(40)}px;font-size:${cssPx(80)}px;color:rgba(22,163,74,0.15);">❀</div>
+      <div style="position:absolute;bottom:${cssPx(40)}px;right:${cssPx(40)}px;font-size:${cssPx(60)}px;color:rgba(22,163,74,0.15);transform:rotate(45deg);">✿</div>
+      <div style="position:absolute;top:25%;right:${cssPx(50)}px;font-size:${cssPx(50)}px;color:rgba(22,163,74,0.08);">🌿</div>`;
   }
 
   const avatarHTML = config.showAvatar && config.avatarUrl
-    ? `<img src="${config.avatarUrl}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid ${isLight ? '#d6d3d1' : 'rgba(255,255,255,0.3)'};margin-bottom:24px;" crossorigin="anonymous" />`
+    ? `<img src="${config.avatarUrl}" style="width:${cssPx(100)}px;height:${cssPx(100)}px;border-radius:50%;object-fit:cover;border:${cssPx(3)}px solid ${isLight ? '#d6d3d1' : 'rgba(255,255,255,0.3)'};margin-bottom:${cssPx(24)}px;" crossorigin="anonymous" />`
     : "";
 
   // Cover typography scales with selected font size
   const cfs = getCoverFontSizes(config.fontSize || "medium");
   const avatarSize = config.showAvatar && config.avatarUrl
-    ? `<img src="${config.avatarUrl}" style="width:${cfs.avatar}px;height:${cfs.avatar}px;border-radius:50%;object-fit:cover;border:6px solid ${isLight ? '#d6d3d1' : 'rgba(255,255,255,0.35)'};margin-bottom:48px;" crossorigin="anonymous" />`
+    ? `<img src="${config.avatarUrl}" style="width:${cfs.avatar}px;height:${cfs.avatar}px;border-radius:50%;object-fit:cover;border:${cssPx(6)}px solid ${isLight ? '#d6d3d1' : 'rgba(255,255,255,0.35)'};margin-bottom:${cssPx(48)}px;" crossorigin="anonymous" />`
     : "";
   const inner = `
-    <div style="width:100%;height:100%;background:${gradient};display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;padding:0 80px;">
+    <div style="width:100%;height:100%;background:${gradient};display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden;padding:0 ${cssPx(80)}px;">
       ${decorations}
       <div style="position:relative;z-index:2;text-align:center;color:${color};max-width:100%;">
         ${avatarSize}
-        <div style="font-size:${cfs.subtitle}px;letter-spacing:0.18em;opacity:0.85;margin-bottom:36px;font-weight:500;">The Soul Journal of</div>
-        <div style="font-size:${cfs.title}px;font-weight:700;line-height:1.05;${config.cover === 'minimalist' ? 'font-style:italic;' : ''}margin-bottom:40px;">${escapeHtml(smartTitleCase(config.userName))}</div>
-        <div style="font-size:${cfs.year}px;letter-spacing:0.18em;opacity:0.7;margin-top:24px;">${escapeHtml(config.yearRange)}</div>
+        <div style="font-size:${cfs.subtitle}px;letter-spacing:0.18em;opacity:0.85;margin-bottom:${cssPx(36)}px;font-weight:500;">The Soul Journal of</div>
+        <div style="font-size:${cfs.title}px;font-weight:700;line-height:1.05;${config.cover === 'minimalist' ? 'font-style:italic;' : ''}margin-bottom:${cssPx(40)}px;">${escapeHtml(smartTitleCase(config.userName))}</div>
+        <div style="font-size:${cfs.year}px;letter-spacing:0.18em;opacity:0.7;margin-top:${cssPx(24)}px;">${escapeHtml(config.yearRange)}</div>
       </div>
     </div>`;
 
@@ -340,7 +343,7 @@ const buildEntryPageHTML = (
 ): string => {
   const bgSVG = getPageBackgroundHTML(config.background, PAGE_W_PX, PAGE_H_PX);
   const watermarkHTML = config.watermark
-    ? `<div style="position:absolute;bottom:30px;right:36px;font-size:${24 * SCALE}px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
+    ? `<div style="position:absolute;bottom:${cssPx(30)}px;right:${cssPx(36)}px;font-size:${cssPx(24)}px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
     : "";
   const fs = getFontSizePx(config.fontSize || "medium");
   const entryTypography = getEntryTypographyStyle(config.fontSize || "medium");
@@ -353,26 +356,26 @@ const buildEntryPageHTML = (
     const rtl = isRTLText(content);
     const dirAttr = rtl ? 'direction:rtl;text-align:right;' : '';
     const displayContent = escMultiline(content);
-    const moodBadge = mood ? `<span style="display:inline-block;background:#f5f5f5;padding:2px 10px;border-radius:10px;font-size:${fs.meta}px !important;margin-left:10px;font-style:normal;">${escapeHtml(mood)}</span>` : "";
+    const moodBadge = mood ? `<span style="display:inline-block;background:#f5f5f5;padding:${cssPx(2)}px ${cssPx(10)}px;border-radius:${cssPx(10)}px;font-size:${fs.meta}px !important;margin-left:${cssPx(10)}px;font-style:normal;">${escapeHtml(mood)}</span>` : "";
 
     const photoHTML = buildImageGalleryHTML(entry.photoUrls || [], config.photoSize || "medium", rtl);
     const reflectionHTML = buildSoulReflectionHTML(entry.soul_reflection || "", fs.body);
 
     entriesHTML += `
       <div style="margin-bottom:0;${dirAttr}${entryTypography}">
-        <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
-        <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
+        <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:${cssPx(8)}px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+        <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;margin-bottom:${cssPx(20)}px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
         ${photoHTML}
         <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:2;color:#374151;">${displayContent}</p>
         ${reflectionHTML}
       </div>`;
     if (idx < entries.length - 1) {
-      entriesHTML += `<div style="height:1px;background:#e5e7eb;margin:40px 0;"></div>`;
+      entriesHTML += `<div style="height:${cssPx(1)}px;background:#e5e7eb;margin:${cssPx(40)}px 0;"></div>`;
     }
   });
 
   const inner = `
-    <div style="width:100%;height:100%;background-color:white;padding:60px 48px;position:relative;overflow:hidden;">
+    <div style="width:100%;height:100%;background-color:white;padding:${cssPx(60)}px ${cssPx(48)}px;position:relative;overflow:hidden;">
       ${bgSVG}
       ${watermarkHTML}
       <div style="position:relative;z-index:1;">
@@ -392,7 +395,7 @@ const buildSingleEntryHTML = (
 ): string => {
   const bgSVG = getPageBackgroundHTML(config.background, PAGE_W_PX, PAGE_H_PX);
   const watermarkHTML = config.watermark
-    ? `<div style="position:absolute;bottom:30px;right:36px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
+    ? `<div style="position:absolute;bottom:${cssPx(30)}px;right:${cssPx(36)}px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
     : "";
   const fs = getFontSizePx(config.fontSize || "medium");
   const entryTypography = getEntryTypographyStyle(config.fontSize || "medium");
@@ -403,18 +406,18 @@ const buildSingleEntryHTML = (
   const rtl = isRTLText(content);
   const dirAttr = rtl ? 'direction:rtl;text-align:right;' : '';
   const displayContent = escMultiline(content);
-  const moodBadge = mood ? `<span style="display:inline-block;background:#f5f5f5;padding:2px 10px;border-radius:10px;font-size:${fs.meta}px !important;margin-left:10px;font-style:normal;">${escapeHtml(mood)}</span>` : "";
+  const moodBadge = mood ? `<span style="display:inline-block;background:#f5f5f5;padding:${cssPx(2)}px ${cssPx(10)}px;border-radius:${cssPx(10)}px;font-size:${fs.meta}px !important;margin-left:${cssPx(10)}px;font-style:normal;">${escapeHtml(mood)}</span>` : "";
 
   const photoHTML = buildImageGalleryHTML(entry.photoUrls || [], config.photoSize || "medium", rtl);
   const reflectionHTML = buildSoulReflectionHTML(entry.soul_reflection || "", fs.body);
 
   const inner = `
-    <div style="width:100%;height:100%;background-color:white;padding:60px 48px;position:relative;overflow:hidden;${dirAttr}${entryTypography}">
+    <div style="width:100%;height:100%;background-color:white;padding:${cssPx(60)}px ${cssPx(48)}px;position:relative;overflow:hidden;${dirAttr}${entryTypography}">
       ${bgSVG}
       ${watermarkHTML}
       <div style="position:relative;z-index:1;">
-        <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
-        <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
+        <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:${cssPx(8)}px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+        <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;margin-bottom:${cssPx(20)}px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
         ${photoHTML}
         <div class="pdf-entry-body" style="font-size:${fs.body}px !important;">${displayContent}</div>
         ${reflectionHTML}
@@ -433,7 +436,7 @@ const buildMagazineEntryHTML = (
 ): string => {
   const bgSVG = getPageBackgroundHTML(config.background, PAGE_W_PX, PAGE_H_PX);
   const watermarkHTML = config.watermark
-    ? `<div style="position:absolute;bottom:30px;right:36px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
+    ? `<div style="position:absolute;bottom:${cssPx(30)}px;right:${cssPx(36)}px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
     : "";
   const fs = getFontSizePx(config.fontSize || "medium");
   const entryTypography = getEntryTypographyStyle(config.fontSize || "medium");
@@ -449,15 +452,15 @@ const buildMagazineEntryHTML = (
   const reflectionHTML = buildSoulReflectionHTML(entry.soul_reflection || "", fs.body);
 
   const inner = `
-    <div style="width:100%;height:100%;background-color:white;padding:60px 56px;position:relative;overflow:hidden;${dirAttr}${entryTypography}">
+    <div style="width:100%;height:100%;background-color:white;padding:${cssPx(60)}px ${cssPx(56)}px;position:relative;overflow:hidden;${dirAttr}${entryTypography}">
       ${bgSVG}
       ${watermarkHTML}
       <div style="position:relative;z-index:1;">
-        <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;letter-spacing:0.06em;margin-bottom:6px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
-        <div style="font-size:var(--entry-title-font-size) !important;font-weight:700;color:#0a0a0a;line-height:1.1;margin-bottom:8px;font-style:italic;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
-        <div style="width:48px;height:2px;background:#0a0a0a;margin:14px 0 22px;"></div>
-        <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:1.85;color:#374151;column-count:2;column-gap:24px;">
-          <span style="float:left;font-size:${fs.body * 3.4}px;line-height:0.85;font-weight:700;padding:6px 8px 0 0;color:#0a0a0a;">${first}</span>${rest}
+        <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;letter-spacing:0.06em;margin-bottom:${cssPx(6)}px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
+        <div style="font-size:var(--entry-title-font-size) !important;font-weight:700;color:#0a0a0a;line-height:1.1;margin-bottom:${cssPx(8)}px;font-style:italic;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+        <div style="width:${cssPx(48)}px;height:${cssPx(2)}px;background:#0a0a0a;margin:${cssPx(14)}px 0 ${cssPx(22)}px;"></div>
+        <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:1.85;color:#374151;column-count:2;column-gap:${cssPx(24)}px;">
+          <span style="float:left;font-size:${fs.body * 3.4}px;line-height:0.85;font-weight:700;padding:${cssPx(6)}px ${cssPx(8)}px 0 0;color:#0a0a0a;">${first}</span>${rest}
         </p>
         ${photoHTML}
         ${reflectionHTML}
@@ -475,7 +478,7 @@ const buildPhotoForwardEntryHTML = (
 ): string => {
   const bgSVG = getPageBackgroundHTML(config.background, PAGE_W_PX, PAGE_H_PX);
   const watermarkHTML = config.watermark
-    ? `<div style="position:absolute;bottom:30px;right:36px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
+    ? `<div style="position:absolute;bottom:${cssPx(30)}px;right:${cssPx(36)}px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
     : "";
   const fs = getFontSizePx(config.fontSize || "medium");
   const entryTypography = getEntryTypographyStyle(config.fontSize || "medium");
@@ -487,10 +490,10 @@ const buildPhotoForwardEntryHTML = (
   const displayContent = escMultiline(content);
 
   const heroPhoto = entry.photoUrls && entry.photoUrls.length > 0
-    ? `<div class="pdf-image-frame" style="width:100%;height:${Math.round(PAGE_H_PX * 0.42)}px;margin:0 0 28px;border-radius:0;overflow:hidden;">
+    ? `<div class="pdf-image-frame" style="width:100%;height:${Math.round(PAGE_H_PX * 0.42)}px;margin:0 0 ${cssPx(28)}px;border-radius:0;overflow:hidden;">
         <img class="pdf-hero-image" src="${entry.photoUrls[0]}" crossorigin="anonymous" />
       </div>`
-    : `<div style="width:100%;height:${Math.round(PAGE_H_PX * 0.18)}px;margin-bottom:28px;background:linear-gradient(135deg,#fef3c7,#fde68a);border-radius:0;"></div>`;
+    : `<div style="width:100%;height:${Math.round(PAGE_H_PX * 0.18)}px;margin-bottom:${cssPx(28)}px;background:linear-gradient(135deg,#fef3c7,#fde68a);border-radius:0;"></div>`;
 
   const extraPhotos = (entry.photoUrls && entry.photoUrls.length > 1)
     ? buildImageGalleryHTML(entry.photoUrls.slice(1), config.photoSize || "small", rtl)
@@ -503,9 +506,9 @@ const buildPhotoForwardEntryHTML = (
       ${watermarkHTML}
       <div style="position:relative;z-index:1;">
         ${heroPhoto}
-        <div style="padding:0 56px 60px;">
-          <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;letter-spacing:0.06em;margin-bottom:8px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
-          <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:18px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+        <div style="padding:0 ${cssPx(56)}px ${cssPx(60)}px;">
+          <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;letter-spacing:0.06em;margin-bottom:${cssPx(8)}px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
+          <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:${cssPx(18)}px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
           <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:1.95;color:#374151;">${displayContent}</p>
           ${extraPhotos}
           ${reflectionHTML}
@@ -528,11 +531,11 @@ const buildEntryByLayout = (
 const buildBackCoverHTML = (fontCSS: string, fontImportUrl: string): string => {
   const inner = `
     <div style="width:100%;height:100%;background:#f5f5f4;display:flex;flex-direction:column;align-items:center;justify-content:center;">
-      <div style="font-size:${18 * SCALE}px;font-style:italic;color:#78716c;text-align:center;max-width:320px;margin-bottom:24px;line-height:1.6;">
+      <div style="font-size:${cssPx(18)}px;font-style:italic;color:#78716c;text-align:center;max-width:${cssPx(320)}px;margin-bottom:${cssPx(24)}px;line-height:1.6;">
         "Every page is a piece of your soul."
       </div>
-      <div style="width:50px;height:1px;background:#d6d3d1;margin-bottom:16px;"></div>
-      <div style="font-size:${10 * SCALE}px;color:#a8a29e;letter-spacing:0.12em;">Soul Journal · ${new Date().getFullYear()}</div>
+      <div style="width:${cssPx(50)}px;height:${cssPx(1)}px;background:#d6d3d1;margin-bottom:${cssPx(16)}px;"></div>
+      <div style="font-size:${cssPx(10)}px;color:#a8a29e;letter-spacing:0.12em;">Soul Journal · ${new Date().getFullYear()}</div>
     </div>`;
 
   return buildPageHTML(inner, fontCSS, fontImportUrl);
@@ -540,10 +543,10 @@ const buildBackCoverHTML = (fontCSS: string, fontImportUrl: string): string => {
 
 const getPhotoDimensions = (size: PhotoSize): { w: number; h: number } => {
   switch (size) {
-    case "small": return { w: 100, h: 75 };
-    case "large": return { w: 240, h: 180 };
+    case "small": return { w: cssPx(100), h: cssPx(75) };
+    case "large": return { w: cssPx(240), h: cssPx(180) };
     case "medium":
-    default: return { w: 160, h: 120 };
+    default: return { w: cssPx(160), h: cssPx(120) };
   }
 };
 
