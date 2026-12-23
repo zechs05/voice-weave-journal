@@ -49,3 +49,6 @@ export const validateCanonicalPath = (
     return null;
   }
 };
+
+export const oauthReturnPath = (rawNext: string | null): string =>
+  validateCanonicalPath(rawNext, window.location.origin) ?? "/";
