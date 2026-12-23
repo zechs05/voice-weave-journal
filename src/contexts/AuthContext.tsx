@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { validateCanonicalPath } from '@/lib/canonicalPath';
 
 interface AuthContextType {
   user: User | null;
@@ -126,7 +127,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signUp = async (email: string, password: string, displayName?: string) => {
     const rawNext = new URLSearchParams(window.location.search).get("next");
-    const nextPath = rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/";
+    const nextPath = validateCanonicalPath(rawNext, window.location.origin) ?? "/";
     const redirectUrl = `${window.location.origin}${nextPath}`;
 
     
