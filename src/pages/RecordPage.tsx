@@ -120,11 +120,23 @@ const RecordPage = () => {
   const startRecording = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // Use lower bitrate for longer recordings
-      const mediaRecorder = new MediaRecorder(stream, {
-        mimeType: 'audio/webm;codecs=opus',
-        audioBitsPerSecond: 64000, // Lower bitrate for longer recordings
-      });
+      // Select a recording format supported by the current browser.
+      // iOS Safari commonly records MP4/AAC, while Chromium commonly records WebM/Opus.
+      const supportedMimeTypes = [
+        'audio/webm;codecs=opus',
+        'audio/mp4',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+      ];
+      const preferredMimeType = supportedMimeTypes.find((type) =>
+        typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(type)
+      );
+      const mediaRecorder = new MediaRecorder(
+        stream,
+        preferredMimeType
+          ? { mimeType: preferredMimeType, audioBitsPerSecond: 64000 }
+          : { audioBitsPerSecond: 64000 }
+      );
       mediaRecorderRef.current = mediaRecorder;
       audioChunksRef.current = [];
 
@@ -135,7 +147,9 @@ const RecordPage = () => {
       };
 
       mediaRecorder.onstop = async () => {
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+        const recordedMimeType =
+          mediaRecorder.mimeType || audioChunksRef.current[0]?.type || 'audio/webm';
+        const audioBlob = new Blob(audioChunksRef.current, { type: recordedMimeType });
         setAudioBlob(audioBlob);
         stream.getTracks().forEach(track => track.stop());
         
