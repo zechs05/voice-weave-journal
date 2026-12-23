@@ -36,7 +36,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
 The writer's natural voice samples (mirror their rhythm, vocabulary, sentence length, and tone. Do not copy phrases verbatim):
 ---
-${styleSamples.map((sample, index) => `Sample ${index + 1}: ${sample}`).join("\\n\\n")}
+${styleSamples.map((sample, index) => `Sample ${index + 1}: ${sample}`).join("\n\n")}
 ---`
       : "";
 
@@ -44,7 +44,7 @@ ${styleSamples.map((sample, index) => `Sample ${index + 1}: ${sample}`).join("\\
     let userMessage: string;
     if (customPrompt) {
       systemPrompt = "You are a helpful assistant that follows instructions precisely.";
-      userMessage = `${customPrompt}\\n\\n${text}`;
+      userMessage = `${customPrompt}\n\n${text}`;
     } else if (tone === "expand") {
       systemPrompt = `You are a journaling companion who expands short notes or bullet points into a flowing, first-person journal paragraph in ${language}.
 Rules:
@@ -52,7 +52,7 @@ Rules:
 2. Turn bullets or fragments into 2–4 connected sentences per bullet, naturally.
 3. Maintain authenticity. Never sound generic or coachy.
 4. Output plain prose only, with no bullets or headings.${styleBlock}`;
-      userMessage = `Expand these notes into a journal paragraph:\\n\\n${text}`;
+      userMessage = `Expand these notes into a journal paragraph:\n\n${text}`;
     } else {
       systemPrompt = `You are a skilled editor that enhances journal entries while mirroring the writer's authentic voice.
 Your task:
@@ -63,7 +63,7 @@ Your task:
 5. Add paragraph breaks for readability.
 6. Do not add content that was not in the original.
 Output language: ${language}.${styleBlock}`;
-      userMessage = `Please enhance this journal entry:\\n\\n${text}`;
+      userMessage = `Please enhance this journal entry:\n\n${text}`;
     }
 
     const response = await fetch("https://api.deepseek.com/chat/completions", {
