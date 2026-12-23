@@ -1,5 +1,31 @@
 import { supabase } from "@/integrations/supabase/client";
 
+export const AI_MODEL_STORAGE_KEY = "voice-weave-ai-models";
+
+export type SelectedAIModels = {
+  transcriptionModel?: string;
+  textModel?: string;
+};
+
+export function getSelectedAIModels(): SelectedAIModels {
+  if (typeof window === "undefined") return {};
+  try {
+    const stored = window.localStorage.getItem(AI_MODEL_STORAGE_KEY);
+    return stored ? JSON.parse(stored) as SelectedAIModels : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveSelectedAIModels(models: SelectedAIModels) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(AI_MODEL_STORAGE_KEY, JSON.stringify(models));
+  } catch {
+    // Keep the current session usable when browser storage is unavailable.
+  }
+}
+
 export async function callVercelAI<T>(
   endpoint: "ai-settings" | "transcribe-audio" | "enhance-text",
   options: { method?: "GET" | "POST"; body?: unknown } = {},
@@ -9,22 +35,30 @@ export async function callVercelAI<T>(
     throw new Error("Your session has expired. Please sign in again.");
   }
 
+  const selectedModels = getSelectedAIModels();
+  const body = options.body && typeof options.body === "object"
+    ? { ...(options.body as Record<string, unknown>) }
+    : options.body;
+
+  if (body && typeof body === "object" && endpoint === "transcribe-audio" && selectedModels.transcriptionModel) {
+    (body as Record<string, unknown>).model = selectedModels.transcriptionModel;
+  }
+  if (body && typeof body === "object" && endpoint === "enhance-text" && selectedModels.textModel) {
+    (body as Record<string, unknown>).model = selectedModels.textModel;
+  }
+
   const response = await fetch(`/api/${endpoint}`, {
     method: options.method || "POST",
     headers: {
       Authorization: `Bearer ${session.access_token}`,
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(body ? { "Content-Type": "application/json" } : {}),
     },
-    ...(options.body ? { body: JSON.stringify(options.body) } : {}),
+    ...(body ? { body: JSON.stringify(body) } : {}),
     credentials: "same-origin",
   });
 
   const result = await response.json().catch(() => ({})) as T & { error?: string };
-  if (!response.ok) {
-    throw new Error(result.error || `AI request failed (${response.status}).`);
-  }
-  if (result && typeof result === "object" && "error" in result && result.error) {
-    throw new Error(result.error);
-  }
+  if (!response.ok) throw new Error(result.error || `AI request failed (${response.status}).`);
+  if (result && typeof result === "object" && "error" in result && result.error) throw new Error(result.error);
   return result;
 }
