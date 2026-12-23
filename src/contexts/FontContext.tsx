@@ -119,8 +119,11 @@ const applyFontGlobally = (fontId: string, size: number) => {
 
 export const FontProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth();
-  const [font, setFontState] = useState<string>(() => readStoredFont());
-  const [fontSize, setFontSizeState] = useState<number>(() => readStoredSize());
+
+  // Read the signed-in user's cached preferences during the first render so
+  // route transitions and provider remounts start with the correct font.
+  const [font, setFontState] = useState<string>(() => readStoredFont(user?.id));
+  const [fontSize, setFontSizeState] = useState<number>(() => readStoredSize(user?.id));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -130,6 +133,8 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
   const pendingWritesRef = useRef(0);
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
 
+  // useLayoutEffect applies both CSS variables before the browser paints,
+  // including after client-side navigation or a FontProvider remount.
   useLayoutEffect(() => {
     applyFontGlobally(font, fontSize);
   }, [font, fontSize]);
