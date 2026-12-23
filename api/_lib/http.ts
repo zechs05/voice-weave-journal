@@ -15,7 +15,7 @@ export type ApiResponse = {
 const ALLOWED_ORIGINS = new Set([
   "https://weave-journal.lovable.app",
   "https://voice-weave-journal.lovable.app",
-  "https://voice-weave-journal-xl.vercel.app",
+  "https://voice-weave-journal-xi.vercel.app",
   "https://voice-weave-journal.vercel.app",
 ]);
 
