@@ -10,6 +10,7 @@ type Body = {
 };
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (handleCors(req, res)) return;
   if (req.method !== "POST") return methodNotAllowed(res, ["POST"]);
 
   try {
