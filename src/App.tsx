@@ -30,7 +30,7 @@ import PricingPage from "@/pages/PricingPage";
 import OAuthConsent from "@/pages/OAuthConsent";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { SubscriptionProvider } from "@/contexts/SubscriptionContext";
-import { FontProvider } from "@/contexts/FontContext";
+import { FontProvider, FONT_OPTIONS, useFont } from "@/contexts/FontContext";
 import NotFound from "./pages/NotFound";
 
 
@@ -304,6 +304,29 @@ const AppRoutes = () => {
   );
 };
 
+const FontAwareRoot = ({ children }: { children: React.ReactNode }) => {
+  const { font, fontSize } = useFont();
+  const selectedFont = FONT_OPTIONS.find((option) => option.id === font) ?? FONT_OPTIONS[0];
+  const displayFont =
+    font === "inter" || font === "system"
+      ? "'Playfair Display', 'Crimson Pro', Georgia, serif"
+      : selectedFont.family;
+
+  return (
+    <div
+      id="app-font-root"
+      style={{
+        fontFamily: selectedFont.family,
+        fontSize: `${fontSize}px`,
+        "--app-font": selectedFont.family,
+        "--app-display-font": displayFont,
+      } as React.CSSProperties}
+    >
+      {children}
+    </div>
+  );
+};
+
 const App = () => {
   // Initialize dark mode and theme on app load
   useEffect(() => {
@@ -342,17 +365,19 @@ const App = () => {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <FontProvider>
-        <LanguageProvider>
-        <SubscriptionProvider>
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
-        </TooltipProvider>
-        </SubscriptionProvider>
-        </LanguageProvider>
+          <FontAwareRoot>
+            <LanguageProvider>
+              <SubscriptionProvider>
+                <TooltipProvider>
+                  <Toaster />
+                  <Sonner />
+                  <BrowserRouter>
+                    <AppRoutes />
+                  </BrowserRouter>
+                </TooltipProvider>
+              </SubscriptionProvider>
+            </LanguageProvider>
+          </FontAwareRoot>
         </FontProvider>
       </AuthProvider>
     </QueryClientProvider>
