@@ -120,9 +120,13 @@ const applyFontGlobally = (fontId: string, size: number) => {
 export const FontProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth();
 
-  // Read the signed-in user's cached preferences during the first render so
-  // route transitions and provider remounts start with the correct font.
-  const [font, setFontState] = useState<string>(() => readStoredFont(user?.id));
+  // Apply the cached font during initialization, before the first paint.
+  // Inter (Modern) is the fallback when no valid preference has been saved.
+  const [font, setFontState] = useState<string>(() => {
+    const initialFont = readStoredFont(user?.id);
+    applyFontGlobally(initialFont, readStoredSize(user?.id));
+    return initialFont;
+  });
   const [fontSize, setFontSizeState] = useState<number>(() => readStoredSize(user?.id));
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
