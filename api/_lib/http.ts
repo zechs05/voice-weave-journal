@@ -1,0 +1,61 @@
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+
+export type ApiRequest = {
+  method?: string;
+  headers: Record<string, string | string[] | undefined>;
+  body?: unknown;
+};
+
+export type ApiResponse = {
+  status: (code: number) => ApiResponse;
+  json: (body: unknown) => void;
+  setHeader: (name: string, value: string) => void;
+};
+
+export function readBody<T>(body: unknown): T {
+  if (typeof body === "string") return JSON.parse(body) as T;
+  return (body ?? {}) as T;
+}
+
+function headerValue(value: string | string[] | undefined): string {
+  return Array.isArray(value) ? value[0] ?? "" : value ?? "";
+}
+
+export async function authenticate(
+  req: ApiRequest
+): Promise<{ user: User; supabase: SupabaseClient } | null> {
+  const authorization = headerValue(req.headers.authorization);
+  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
+  const anonKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+
+  if (!token || !url || !anonKey) return null;
+
+  const supabase = createClient(url, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data, error } = await supabase.auth.getUser(token);
+  if (error || !data.user) return null;
+
+  return { user: data.user, supabase };
+}
+
+export async function authenticateAdmin(req: ApiRequest) {
+  const auth = await authenticate(req);
+  if (!auth) return null;
+  const { data, error } = await auth.supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", auth.user.id)
+    .eq("role", "admin")
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return auth;
+}
+
+export function methodNotAllowed(res: ApiResponse, allowed: string[]) {
+  res.setHeader("Allow", allowed.join(", "));
+  return res.status(405).json({ error: "Method not allowed" });
+}
