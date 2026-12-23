@@ -88,10 +88,10 @@ const PAGE_H_PX = Math.round(PAGE_H_MM * 3.7795 * SCALE);
 
 const getFontSizePx = (size: FontSize): { body: number; title: number; meta: number } => {
   switch (size) {
-    case "small": return { body: 12 * SCALE, title: 22 * SCALE, meta: 13 * SCALE };
-    case "large": return { body: 20 * SCALE, title: 46 * SCALE, meta: 22 * SCALE };
+    case "small": return { body: 36, title: 54, meta: 54 };
+    case "large": return { body: 60, title: 54, meta: 54 };
     case "medium":
-    default: return { body: 18 * SCALE, title: 32 * SCALE, meta: 16 * SCALE };
+    default: return { body: 54, title: 54, meta: 54 };
   }
 };
 
@@ -102,10 +102,10 @@ const getEntryTypographyStyle = (size: FontSize): string => {
 
 const getCoverFontSizes = (size: FontSize): { subtitle: number; title: number; year: number; avatar: number } => {
   switch (size) {
-    case "small": return { subtitle: 28 * SCALE, title: 80 * SCALE, year: 24 * SCALE, avatar: 200 * SCALE };
-    case "large": return { subtitle: 44 * SCALE, title: 128 * SCALE, year: 38 * SCALE, avatar: 280 * SCALE };
+    case "small": return { subtitle: 54, title: 54, year: 54, avatar: 200 };
+    case "large": return { subtitle: 54, title: 54, year: 54, avatar: 280 };
     case "medium":
-    default: return { subtitle: 36 * SCALE, title: 100 * SCALE, year: 30 * SCALE, avatar: 240 * SCALE };
+    default: return { subtitle: 54, title: 54, year: 54, avatar: 240 };
   }
 };
 
