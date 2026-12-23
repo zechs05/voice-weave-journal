@@ -1,4 +1,4 @@
-import { authenticate, methodNotAllowed, readBody, type ApiRequest, type ApiResponse } from "./_lib/http";
+import { authenticate, handleCors, methodNotAllowed, readBody, type ApiRequest, type ApiResponse } from "./_lib/http";
 import { getOpenRouterConfig, readOpenRouterError } from "./_lib/openrouter";
 
 type Body = {
