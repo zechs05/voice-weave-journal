@@ -139,11 +139,11 @@ body { font-family: inherit; }
   }
 
   .font-display {
-    font-family: var(--app-display-font, 'Playfair Display', 'Crimson Pro', Georgia, serif);
+    font-family: var(--app-display-font, var(--app-font, system-ui, sans-serif));
   }
 
   .font-journal {
-    font-family: var(--app-display-font, 'Crimson Pro', Georgia, serif);
+    font-family: var(--app-display-font, var(--app-font, system-ui, sans-serif));
   }
 }
 
