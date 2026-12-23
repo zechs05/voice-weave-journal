@@ -54,9 +54,12 @@ const coverTextColors: Record<CoverTemplate, string> = {
   sunrise: "#ffffff",
 };
 
+const RULED_LINE_SPACING_PX = 28;
+const RULED_TEXT_VERTICAL_PADDING_PX = 4;
+
 const getPageBackgroundHTML = (bg: PageBackground, w: number, h: number): string => {
   if (bg === "lined") {
-    const spacing = cssPx(28);
+    const spacing = RULED_LINE_SPACING_PX;
     let lines = "";
     for (let y = spacing; y < h; y += spacing) {
       lines += `<line x1="0" y1="${y}" x2="${w}" y2="${y}" stroke="rgba(147,197,253,0.25)" stroke-width="${cssPx(1)}"/>`;
@@ -113,7 +116,7 @@ const buildPageHTML = (innerContent: string, fontCSS: string, fontImportUrl: str
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { font-size: var(--print-body-font-size) !important; }
   body { width: ${PAGE_W_PX}px; height: ${PAGE_H_PX}px; overflow: hidden; font-family: ${fontCSS}; word-spacing: 0.15em; letter-spacing: 0.01em; }
-  .pdf-entry-body, .entry-content, .journal-entry-content, .entry-body { display:block; font-size:var(--print-body-font-size) !important; line-height:1.9; color:#374151; overflow-wrap:anywhere; }
+  .pdf-entry-body, .entry-content, .journal-entry-content, .entry-body { display:block; font-size:var(--print-body-font-size) !important; line-height:${RULED_LINE_SPACING_PX}px !important; padding:${RULED_TEXT_VERTICAL_PADDING_PX}px 0 !important; color:#374151; overflow-wrap:anywhere; }
   .pdf-image-gallery { display:block; clear:both; width:100%; max-width:100%; margin:${cssPx(24)}px 0 ${cssPx(28)}px; break-inside:avoid; page-break-inside:avoid; }
   .pdf-image-grid { display:grid; width:100%; align-items:stretch; justify-content:start; }
   .pdf-image-frame { position:relative; width:100%; aspect-ratio:4 / 3; overflow:hidden; border-radius:${cssPx(15)}px; border:1pt solid #d1d5db; background:#f3f4f6; break-inside:avoid; page-break-inside:avoid; }
@@ -364,7 +367,7 @@ const buildEntryPageHTML = (
         <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:${cssPx(8)}px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
         <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;margin-bottom:${cssPx(20)}px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
         ${photoHTML}
-        <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:2;color:#374151;">${displayContent}</p>
+        <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:${RULED_LINE_SPACING_PX}px !important;padding:${RULED_TEXT_VERTICAL_PADDING_PX}px 0 !important;color:#374151;">${displayContent}</p>
         ${reflectionHTML}
       </div>`;
     if (idx < entries.length - 1) {
@@ -417,7 +420,7 @@ const buildSingleEntryHTML = (
         <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:${cssPx(8)}px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
         <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;margin-bottom:${cssPx(20)}px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
         ${photoHTML}
-        <div class="pdf-entry-body" style="font-size:${fs.body}px !important;">${displayContent}</div>
+        <div class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:${RULED_LINE_SPACING_PX}px !important;padding:${RULED_TEXT_VERTICAL_PADDING_PX}px 0 !important;">${displayContent}</div>
         ${reflectionHTML}
       </div>
     </div>`;
@@ -457,7 +460,7 @@ const buildMagazineEntryHTML = (
         <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;letter-spacing:0.06em;margin-bottom:${cssPx(6)}px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
         <div style="font-size:var(--entry-title-font-size) !important;font-weight:700;color:#0a0a0a;line-height:1.1;margin-bottom:${cssPx(8)}px;font-style:italic;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
         <div style="width:${cssPx(48)}px;height:${cssPx(2)}px;background:#0a0a0a;margin:${cssPx(14)}px 0 ${cssPx(22)}px;"></div>
-        <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:1.85;color:#374151;column-count:2;column-gap:${cssPx(24)}px;">
+        <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:${RULED_LINE_SPACING_PX}px !important;padding:${RULED_TEXT_VERTICAL_PADDING_PX}px 0 !important;color:#374151;column-count:2;column-gap:${cssPx(24)}px;">
           <span style="float:left;font-size:${fs.body * 3.4}px;line-height:0.85;font-weight:700;padding:${cssPx(6)}px ${cssPx(8)}px 0 0;color:#0a0a0a;">${first}</span>${rest}
         </p>
         ${photoHTML}
@@ -507,7 +510,7 @@ const buildPhotoForwardEntryHTML = (
         <div style="padding:0 ${cssPx(56)}px ${cssPx(60)}px;">
           <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;letter-spacing:0.06em;margin-bottom:${cssPx(8)}px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
           <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:${cssPx(18)}px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
-          <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:1.95;color:#374151;">${displayContent}</p>
+          <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:${RULED_LINE_SPACING_PX}px !important;padding:${RULED_TEXT_VERTICAL_PADDING_PX}px 0 !important;color:#374151;">${displayContent}</p>
           ${extraPhotos}
           ${reflectionHTML}
         </div>
