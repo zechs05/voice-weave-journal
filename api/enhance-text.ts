@@ -6,7 +6,8 @@ type Body = {
   tone?: string;
   customPrompt?: string;
   language?: string;
-  styleSamples?: string[];\n  model?: string;
+  styleSamples?: string[];
+  model?: string;
 };
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
@@ -33,7 +34,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       : [];
 
     const styleBlock = styleSamples.length
-      ? `\n\nThe writer's natural voice samples (mirror their rhythm, vocabulary, sentence length, and tone. Do not copy phrases verbatim):\n---\n${styleSamples.map((sample, index) => `Sample ${index + 1}: ${sample}`).join("\n\n")}\n---`
+      ? `
+
+The writer's natural voice samples (mirror their rhythm, vocabulary, sentence length, and tone. Do not copy phrases verbatim):
+---
+${styleSamples.map((sample, index) => `Sample ${index + 1}: ${sample}`).join("
+
+")}
+---`
       : "";
 
     let systemPrompt: string;
@@ -41,7 +49,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
     if (customPrompt) {
       systemPrompt = "You are a helpful assistant that follows instructions precisely.";
-      userMessage = `${customPrompt}\n\n${text}`;
+      userMessage = `${customPrompt}
+
+${text}`;
     } else if (tone === "expand") {
       systemPrompt = `You are a journaling companion who expands short notes or bullet points into a flowing, first-person journal paragraph in ${language}.
 Rules:
@@ -49,7 +59,9 @@ Rules:
 2. Turn bullets or fragments into 2–4 connected sentences per bullet, naturally.
 3. Maintain authenticity. Never sound generic or coachy.
 4. Output plain prose only, with no bullets or headings.${styleBlock}`;
-      userMessage = `Expand these notes into a journal paragraph:\n\n${text}`;
+      userMessage = `Expand these notes into a journal paragraph:
+
+${text}`;
     } else {
       systemPrompt = `You are a skilled editor that enhances journal entries while mirroring the writer's authentic voice.
 Your task:
@@ -60,10 +72,13 @@ Your task:
 5. Add paragraph breaks for readability.
 6. Do not add content that was not in the original.
 Output language: ${language}.${styleBlock}`;
-      userMessage = `Please enhance this journal entry:\n\n${text}`;
+      userMessage = `Please enhance this journal entry:
+
+${text}`;
     }
 
-    const selectedModel = typeof body.model === "string" && /^[a-zA-Z0-9._:/-]{1,180}$/.test(body.model) ? body.model : config.textModel;\n    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+    const selectedModel = typeof body.model === "string" && /^[a-zA-Z0-9._:/-]{1,180}$/.test(body.model) ? body.model : config.textModel;
+    const response = await fetch("https://openrouter.ai/api/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
