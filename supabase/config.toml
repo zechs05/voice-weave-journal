@@ -24,3 +24,6 @@ verify_jwt = false
 [functions.analyze-soul-profile]
 verify_jwt = false
 
+
+[functions.ai-settings]
+verify_jwt = false
