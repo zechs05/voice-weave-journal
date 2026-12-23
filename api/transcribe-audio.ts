@@ -1,7 +1,7 @@
 import { authenticate, methodNotAllowed, readBody, type ApiRequest, type ApiResponse } from "./_lib/http";
 import { detectLanguage, getOpenRouterConfig, readOpenRouterError } from "./_lib/openrouter";
 
-type Body = { audio?: string; languageOverride?: string };
+type Body = { audio?: string; languageOverride?: string; model?: string };
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (req.method !== "POST") return methodNotAllowed(res, ["POST"]);
@@ -18,11 +18,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (!config.apiKey) return res.status(503).json({ error: "OpenRouter is not configured. Add OPENROUTER_API_KEY in Vercel Environment Variables." });
 
     const languageOverride = body.languageOverride;
-    const response = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
+    const selectedModel = typeof body.model === "string" && /^[a-zA-Z0-9._:/-]{1,180}$/.test(body.model) ? body.model : config.transcriptionModel;\n    const response = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
       method: "POST",
       headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: config.transcriptionModel,
+        model: selectedModel,
         input_audio: { data: body.audio, format: "webm" },
         ...(languageOverride && languageOverride !== "auto" ? { language: languageOverride } : {}),
       }),
