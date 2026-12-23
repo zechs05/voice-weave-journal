@@ -89,10 +89,10 @@ const cssPx = (value: number): number => value / SCALE;
 
 const getFontSizePx = (size: FontSize): { body: number; title: number; meta: number } => {
   switch (size) {
-    case "small": return { body: 48, title: 68, meta: 68 };
-    case "large": return { body: 75, title: 68, meta: 68 };
+    case "small": return { body: 18, title: 25, meta: 25 };
+    case "large": return { body: 30, title: 25, meta: 25 };
     case "medium":
-    default: return { body: 68, title: 68, meta: 68 };
+    default: return { body: 25, title: 25, meta: 25 };
   }
 };
 
@@ -102,7 +102,7 @@ const getEntryTypographyStyle = (size: FontSize): string => {
 };
 
 const getCoverFontSizes = (_size: FontSize): { subtitle: number; title: number; year: number; avatar: number } => {
-  return { subtitle: 68, title: 68, year: 68, avatar: 60 };
+  return { subtitle: 25, title: 25, year: 25, avatar: 60 };
 };
 
 const buildPageHTML = (innerContent: string, fontCSS: string, fontImportUrl: string, bodyFontSize = 18): string => {
@@ -272,7 +272,7 @@ const buildSoulReflectionHTML = (reflection: string, fontSize: number): string =
     <div style="margin-top:${cssPx(28)}px;padding:${cssPx(16)}px ${cssPx(20)}px;border-radius:${cssPx(14)}px;background:linear-gradient(135deg, rgba(139,92,246,0.08), rgba(236,72,153,0.06));border:${cssPx(1)}px solid rgba(139,92,246,0.15);">
       <div style="display:flex;align-items:center;gap:${cssPx(8)}px;margin-bottom:${cssPx(8)}px;">
         <span style="font-size:14px;">✨</span>
-        <span style="font-size:68px !important;font-weight:600;color:#7c3aed;letter-spacing:0.04em;">Message from Your Soul</span>
+        <span style="font-size:25px !important;font-weight:600;color:#7c3aed;letter-spacing:0.04em;">Message from Your Soul</span>
       </div>
       <p style="font-size:${fontSize}px !important;line-height:1.7;color:#4b5563;font-style:italic;">"${escapeHtml(reflection)}"</p>
     </div>`;
@@ -653,14 +653,14 @@ export const generateBookHTML = (config: BookConfig, entries: JournalEntry[]): s
   .pdf-entry-body, .entry-content, .journal-entry-content, .entry-body { font-size: var(--print-body-font-size) !important; }
   .cover-page { width:100%;height:100vh;background:${coverGradient};display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-after:always;position:relative;overflow:hidden; }
   .cover-page .cover-text { color:${coverColor};text-align:center;position:relative;z-index:2; }
-  .cover-page .cover-subtitle { font-size:68px !important;letter-spacing:0.3em;text-transform:uppercase;opacity:0.7;margin-bottom:8px; }
-  .cover-page .cover-name { font-size:68px !important;font-weight:600;margin-bottom:4px;${config.cover === "minimalist" ? "font-style:italic;" : ""} }
-  .cover-page .cover-year { font-size:68px !important;letter-spacing:0.2em;text-transform:uppercase;opacity:0.5;margin-top:12px; }
+  .cover-page .cover-subtitle { font-size:25px !important;letter-spacing:0.3em;text-transform:uppercase;opacity:0.7;margin-bottom:8px; }
+  .cover-page .cover-name { font-size:25px !important;font-weight:600;margin-bottom:4px;${config.cover === "minimalist" ? "font-style:italic;" : ""} }
+  .cover-page .cover-year { font-size:25px !important;letter-spacing:0.2em;text-transform:uppercase;opacity:0.5;margin-top:12px; }
   .cover-avatar { width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid ${config.cover === "minimalist" || config.cover === "botanical" ? "#d6d3d1" : "rgba(255,255,255,0.3)"};margin-bottom:16px; }
   .entry-page { width:100%;min-height:${isOnePerPage ? "100vh" : "auto"};padding:48px 36px;position:relative;background-color:white;${isOnePerPage ? "page-break-after:always;" : ""} }
-  .entry-title { font-size:68px !important;font-weight:600;color:#0a0a0a;margin-bottom:6px; }
-  .entry-meta { font-size:68px !important;color:#9ca3af;margin-bottom:16px;font-style:italic; }
-  .mood-badge { display:inline-block;background:#f5f5f5;padding:2px 8px;border-radius:10px;font-size:68px !important;margin-left:8px;font-style:normal; }
+  .entry-title { font-size:25px !important;font-weight:600;color:#0a0a0a;margin-bottom:6px; }
+  .entry-meta { font-size:25px !important;color:#9ca3af;margin-bottom:16px;font-style:italic; }
+  .mood-badge { display:inline-block;background:#f5f5f5;padding:2px 8px;border-radius:10px;font-size:25px !important;margin-left:8px;font-style:normal; }
   .entry-content { display:block;font-size:${getFontSizePx(config.fontSize || "medium").body}px !important;line-height:1.9;color:#374151;overflow-wrap:anywhere; }
   .entry-divider { height:1px;background:#e5e7eb;margin:32px 0; }
   .back-cover { width:100%;height:100vh;background:#f5f5f4;display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-before:always; }
