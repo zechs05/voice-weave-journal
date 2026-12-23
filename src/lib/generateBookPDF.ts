@@ -109,7 +109,7 @@ const getCoverFontSizes = (size: FontSize): { subtitle: number; title: number; y
   }
 };
 
-const buildPageHTML = (innerContent: string, fontCSS: string, fontImportUrl: string): string => {
+const buildPageHTML = (innerContent: string, fontCSS: string, fontImportUrl: string, bodyFontSize = 18): string => {
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <link href="${fontImportUrl}" rel="stylesheet">
 <style>
