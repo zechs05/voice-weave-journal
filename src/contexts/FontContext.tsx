@@ -2,7 +2,6 @@ import {
   createContext,
   useContext,
   useEffect,
-  useLayoutEffect,
   useState,
   ReactNode,
   useCallback,
@@ -120,10 +119,11 @@ const applyFontGlobally = (fontId: string, size: number) => {
 export const FontProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth();
 
-  // Apply the cached font during initialization, before the first paint.
-  // Inter (Modern) is the fallback when no valid preference has been saved.
+  // Inter (Modern) is the explicit default. A valid saved preference takes
+  // priority, and its CSS variables are written during state initialization.
   const [font, setFontState] = useState<string>(() => {
-    const initialFont = readStoredFont(user?.id);
+    const storedFont = readStoredFont(user?.id);
+    const initialFont = storedFont || "inter";
     applyFontGlobally(initialFont, readStoredSize(user?.id));
     return initialFont;
   });
@@ -137,12 +137,6 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
   const pendingWritesRef = useRef(0);
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
 
-  // useLayoutEffect applies both CSS variables before the browser paints,
-  // including after client-side navigation or a FontProvider remount.
-  useLayoutEffect(() => {
-    applyFontGlobally(font, fontSize);
-  }, [font, fontSize]);
-
   useEffect(() => {
     const userId = user?.id;
 
@@ -151,6 +145,7 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
       const localSize = readStoredSize();
       fontRef.current = localFont;
       fontSizeRef.current = localSize;
+      applyFontGlobally(localFont, localSize);
       setFontState(localFont);
       setFontSizeState(localSize);
       return;
@@ -190,6 +185,7 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
 
       fontRef.current = dbFont;
       fontSizeRef.current = dbSize;
+      applyFontGlobally(dbFont, dbSize);
       setFontState(dbFont);
       setFontSizeState(dbSize);
       storePreferences(dbFont, dbSize, userId);
