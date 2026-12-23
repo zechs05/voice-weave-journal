@@ -5,7 +5,7 @@ export const AI_MODEL_STORAGE_KEY = "voice-weave-ai-models";
 const DEFAULT_VERCEL_API_URL =
   typeof window !== "undefined" && window.location.hostname.endsWith(".vercel.app")
     ? window.location.origin
-    : "https://voice-weave-journal-xl.vercel.app";
+    : "https://voice-weave-journal-xi.vercel.app";
 
 const VERCEL_API_BASE_URL = (
   import.meta.env.VITE_VERCEL_API_URL || DEFAULT_VERCEL_API_URL
