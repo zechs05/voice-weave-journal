@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export const AI_MODEL_STORAGE_KEY = "voice-weave-ai-models";
+export const AI_MODEL_STORAGE_KEY = "voice-weave-ai-models";\n\nconst VERCEL_API_BASE_URL = (\n  import.meta.env.VITE_VERCEL_API_URL ||\n  "https://voice-weave-journal-hettpjmnj-zechs05s-projects.vercel.app"\n).replace(/\\/+$/, "");
 
 export type SelectedAIModels = {
   transcriptionModel?: string;
@@ -47,7 +47,7 @@ export async function callVercelAI<T>(
     (body as Record<string, unknown>).model = selectedModels.textModel;
   }
 
-  const response = await fetch(`/api/${endpoint}`, {
+  const response = await fetch(`${VERCEL_API_BASE_URL}/api/${endpoint}`, {
     method: options.method || "POST",
     headers: {
       Authorization: `Bearer ${session.access_token}`,
