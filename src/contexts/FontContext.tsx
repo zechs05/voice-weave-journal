@@ -41,6 +41,7 @@ const DEFAULT_FONT = "inter";
 const DEFAULT_SIZE = 16;
 const FONT_STORAGE_KEY = "app-font";
 const SIZE_STORAGE_KEY = "app-font-size";
+const LOCAL_SELECTION_KEY = "app-font-preferences-locally-selected";
 
 interface FontContextValue {
   font: string;
@@ -77,6 +78,20 @@ const readStoredSize = (userId?: string): number => {
     : DEFAULT_SIZE;
 };
 
+const hasLocalSelection = (userId?: string): boolean => {
+  return userId
+    ? localStorage.getItem(getUserStorageKey(LOCAL_SELECTION_KEY, userId)) === "true" ||
+        localStorage.getItem(LOCAL_SELECTION_KEY) === "true"
+    : localStorage.getItem(LOCAL_SELECTION_KEY) === "true";
+};
+
+const markLocalSelection = (userId?: string) => {
+  localStorage.setItem(LOCAL_SELECTION_KEY, "true");
+  if (userId) {
+    localStorage.setItem(getUserStorageKey(LOCAL_SELECTION_KEY, userId), "true");
+  }
+};
+
 const storePreferences = (font: string, size: number, userId?: string) => {
   localStorage.setItem(FONT_STORAGE_KEY, font);
   localStorage.setItem(SIZE_STORAGE_KEY, String(size));
@@ -104,10 +119,8 @@ const applyFontGlobally = (fontId: string, size: number) => {
   const option = FONT_OPTIONS.find((item) => item.id === fontId) ?? FONT_OPTIONS[0];
   injectFontLink(option.importUrl);
 
-  const displayFamily =
-    fontId === "inter" || fontId === "system"
-      ? "'Playfair Display', 'Crimson Pro', Georgia, serif"
-      : option.family;
+  // The selected family is authoritative for both body text and headings.
+  const displayFamily = option.family;
 
   const root = document.documentElement;
   root.style.setProperty("--app-font", option.family);
@@ -168,8 +181,20 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
         return;
       }
 
-      // A local selection made while the request was in flight takes priority.
+      // Local selections remain authoritative across reloads. A stale database
+      // value must never replace a preference explicitly chosen on this device.
       if (preferenceVersionRef.current !== versionAtStart) return;
+
+      if (hasLocalSelection(userId)) {
+        const localFont = readStoredFont(userId);
+        const localSize = readStoredSize(userId);
+        fontRef.current = localFont;
+        fontSizeRef.current = localSize;
+        applyFontGlobally(localFont, localSize);
+        setFontState(localFont);
+        setFontSizeState(localSize);
+        return;
+      }
 
       const dbFont =
         data?.app_font && FONT_OPTIONS.some((option) => option.id === data.app_font)
@@ -242,13 +267,11 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
 
       preferenceVersionRef.current += 1;
       fontRef.current = id;
+      markLocalSelection(user?.id);
 
       // Update the root CSS variables synchronously in the interaction handler.
       const selectedOption = FONT_OPTIONS.find((option) => option.id === id)!;
-      const displayFamily =
-        id === "inter" || id === "system"
-          ? "'Playfair Display', 'Crimson Pro', Georgia, serif"
-          : selectedOption.family;
+      const displayFamily = selectedOption.family;
       const root = document.documentElement;
       root.style.setProperty("--app-font", selectedOption.family);
       root.style.setProperty("--app-display-font", displayFamily);
@@ -270,6 +293,7 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
 
       preferenceVersionRef.current += 1;
       fontSizeRef.current = size;
+      markLocalSelection(user?.id);
       setFontSizeState(size);
       applyFontGlobally(fontRef.current, size);
       persist(fontRef.current, size, user?.id);
