@@ -1,6 +1,11 @@
 import { supabase } from "@/integrations/supabase/client";
 
-export const AI_MODEL_STORAGE_KEY = "voice-weave-ai-models";\n\nconst VERCEL_API_BASE_URL = (\n  import.meta.env.VITE_VERCEL_API_URL ||\n  "https://voice-weave-journal-hettpjmnj-zechs05s-projects.vercel.app"\n).replace(/\\/+$/, "");
+export const AI_MODEL_STORAGE_KEY = "voice-weave-ai-models";
+
+const VERCEL_API_BASE_URL = (
+  import.meta.env.VITE_VERCEL_API_URL ||
+  "https://voice-weave-journal-hettpjmnj-zechs05s-projects.vercel.app"
+).replace(/\/+$/, "");
 
 export type SelectedAIModels = {
   transcriptionModel?: string;
