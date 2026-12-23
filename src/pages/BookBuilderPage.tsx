@@ -15,7 +15,7 @@ import CoverTemplates, { type CoverTemplate } from "@/components/book-builder/Co
 import FontSelector, { type BookFont } from "@/components/book-builder/FontSelector";
 import PageStyleSelector, { type PageBackground, type EntryLayout } from "@/components/book-builder/PageStyleSelector";
 import BookPreview from "@/components/book-builder/BookPreview";
-import { generateAndDownloadPDF, generatePreviewDataURL, type PhotoSize, type FontSize } from "@/lib/generateBookPDF";
+import { generatePreviewDataURL, type PhotoSize, type FontSize } from "@/lib/generateBookPDF";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ImageIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -171,61 +171,47 @@ const BookBuilderPage = () => {
   const handleGenerate = async () => {
     if (!user) return;
     setGenerating(true);
-    setProgressMsg("Fetching entries...");
+    setProgressMsg("Preparing your journal for cloud rendering...");
     try {
-      let query = supabase
-        .from("journal_entries")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: true });
+      const { data, error } = await supabase.functions.invoke("generate-book-pdf", {
+        body: {
+          startDate,
+          endDate,
+          cover,
+          font,
+          background,
+          layout,
+          watermark,
+          userName: displayName,
+          yearRange,
+          avatarUrl,
+          showAvatar,
+          photoSize,
+          fontSize,
+        },
+      });
 
-      if (startDate) query = query.gte("created_at", new Date(startDate).toISOString());
-      if (endDate) query = query.lte("created_at", new Date(endDate + "T23:59:59").toISOString());
-
-      const { data: entries, error } = await query;
       if (error) throw error;
-      if (!entries || entries.length === 0) {
-        toast({ title: "No entries found", description: "Adjust your date range.", variant: "destructive" });
-        setGenerating(false);
-        return;
+      if (!data?.downloadUrl) {
+        throw new Error(data?.error || "The PDF service did not return a download URL.");
       }
 
-      // Fetch photos for each entry
-      setProgressMsg("Loading photos...");
-      const entryIds = entries.map(e => e.id);
-      const { data: mediaData } = await supabase
-        .from("entry_media")
-        .select("entry_id, storage_path")
-        .in("entry_id", entryIds)
-        .eq("media_type", "photo");
+      setProgressMsg("Opening your completed PDF...");
+      const downloadLink = document.createElement("a");
+      downloadLink.href = data.downloadUrl;
+      downloadLink.target = "_blank";
+      downloadLink.rel = "noopener noreferrer";
+      downloadLink.download = data.fileName || "Soul-Journal.pdf";
+      document.body.appendChild(downloadLink);
+      downloadLink.click();
+      downloadLink.remove();
 
-      const photoMap: Record<string, string[]> = {};
-      if (mediaData && mediaData.length > 0) {
-        for (const m of mediaData) {
-          const { data: urlData } = await supabase.storage
-            .from("journal-photos")
-            .createSignedUrl(m.storage_path, 3600);
-          if (urlData?.signedUrl) {
-            if (!photoMap[m.entry_id]) photoMap[m.entry_id] = [];
-            photoMap[m.entry_id].push(urlData.signedUrl);
-          }
-        }
-      }
-
-      const entriesWithPhotos = entries.map(e => ({
-        ...e,
-        photoUrls: photoMap[e.id] || [],
-      }));
-
-      await generateAndDownloadPDF(
-        { cover, font, background, layout, watermark, userName: displayName, yearRange, avatarUrl, showAvatar, photoSize, fontSize },
-        entriesWithPhotos,
-        setProgressMsg
-      );
-
-      toast({ title: "Book Downloaded! 📖", description: `${entries.length} entries compiled into your Soul Book PDF.` });
+      toast({
+        title: "Soul Book Ready!",
+        description: `${data.entryCount ?? "Your"} entries were compiled in the cloud. Your download link is valid for 7 days.`,
+      });
     } catch (err) {
-      console.error("Soul Book PDF generation failed:", err);
+      console.error("Cloud Soul Book PDF generation failed:", err);
       const message = err instanceof Error ? err.message : "Unknown PDF generation error";
       toast({
         title: "Generation Failed",
