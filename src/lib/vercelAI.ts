@@ -60,6 +60,8 @@ export async function callVercelAI<T>(
     method: options.method || "POST",
     headers: {
       Authorization: `Bearer ${session.access_token}`,
+      "X-Supabase-Url": import.meta.env.VITE_SUPABASE_URL,
+      "X-Supabase-Key": import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
       ...(body ? { "Content-Type": "application/json" } : {}),
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
