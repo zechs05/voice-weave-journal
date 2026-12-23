@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  ReactNode,
+  useCallback,
+  useRef,
+} from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -31,6 +39,8 @@ export const FONT_OPTIONS: FontOption[] = [
 
 const DEFAULT_FONT = "inter";
 const DEFAULT_SIZE = 16;
+const FONT_STORAGE_KEY = "app-font";
+const SIZE_STORAGE_KEY = "app-font-size";
 
 interface FontContextValue {
   font: string;
@@ -38,15 +48,51 @@ interface FontContextValue {
   setFont: (id: string) => void;
   setFontSize: (n: number) => void;
   saving: boolean;
+  saveError: string | null;
   isCursive: boolean;
 }
 
 const FontContext = createContext<FontContextValue | undefined>(undefined);
 
+const getUserStorageKey = (key: string, userId: string) => `${key}:${userId}`;
+
+const readStoredFont = (userId?: string): string => {
+  const stored = userId
+    ? localStorage.getItem(getUserStorageKey(FONT_STORAGE_KEY, userId)) ??
+      localStorage.getItem(FONT_STORAGE_KEY)
+    : localStorage.getItem(FONT_STORAGE_KEY);
+
+  return FONT_OPTIONS.some((option) => option.id === stored) ? stored! : DEFAULT_FONT;
+};
+
+const readStoredSize = (userId?: string): number => {
+  const stored = userId
+    ? localStorage.getItem(getUserStorageKey(SIZE_STORAGE_KEY, userId)) ??
+      localStorage.getItem(SIZE_STORAGE_KEY)
+    : localStorage.getItem(SIZE_STORAGE_KEY);
+  const parsed = stored === null ? DEFAULT_SIZE : Number(stored);
+
+  return Number.isInteger(parsed) && parsed >= 12 && parsed <= 24
+    ? parsed
+    : DEFAULT_SIZE;
+};
+
+const storePreferences = (font: string, size: number, userId?: string) => {
+  localStorage.setItem(FONT_STORAGE_KEY, font);
+  localStorage.setItem(SIZE_STORAGE_KEY, String(size));
+
+  if (userId) {
+    localStorage.setItem(getUserStorageKey(FONT_STORAGE_KEY, userId), font);
+    localStorage.setItem(getUserStorageKey(SIZE_STORAGE_KEY, userId), String(size));
+  }
+};
+
 const injectFontLink = (importUrl: string) => {
   if (!importUrl) return;
+
   const id = `font-link-${btoa(importUrl).slice(0, 24)}`;
   if (document.getElementById(id)) return;
+
   const link = document.createElement("link");
   link.id = id;
   link.rel = "stylesheet";
@@ -55,85 +101,163 @@ const injectFontLink = (importUrl: string) => {
 };
 
 const applyFontGlobally = (fontId: string, size: number) => {
-  const opt = FONT_OPTIONS.find((f) => f.id === fontId) || FONT_OPTIONS[0];
-  injectFontLink(opt.importUrl);
-  const root = document.documentElement;
-  root.style.setProperty("--app-font", opt.family);
-  // Headings follow the chosen font too, unless the user keeps a neutral default
+  const option = FONT_OPTIONS.find((item) => item.id === fontId) ?? FONT_OPTIONS[0];
+  injectFontLink(option.importUrl);
+
   const displayFamily =
     fontId === "inter" || fontId === "system"
       ? "'Playfair Display', 'Crimson Pro', Georgia, serif"
-      : opt.family;
+      : option.family;
+
+  const root = document.documentElement;
+  root.style.setProperty("--app-font", option.family);
   root.style.setProperty("--app-display-font", displayFamily);
   root.style.fontSize = `${size}px`;
-  root.setAttribute("data-font", fontId);
+  root.setAttribute("data-font", option.id);
 };
 
 export const FontProvider = ({ children }: { children: ReactNode }) => {
   const { user } = useAuth();
-  const [font, setFontState] = useState<string>(() => localStorage.getItem("app-font") || DEFAULT_FONT);
-  const [fontSize, setFontSizeState] = useState<number>(() => {
-    const raw = localStorage.getItem("app-font-size");
-    const n = raw ? parseInt(raw, 10) : DEFAULT_SIZE;
-    return Number.isFinite(n) ? n : DEFAULT_SIZE;
-  });
+  const [font, setFontState] = useState<string>(() => readStoredFont());
+  const [fontSize, setFontSizeState] = useState<number>(() => readStoredSize());
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  // Apply on mount + whenever values change
+  const fontRef = useRef(font);
+  const fontSizeRef = useRef(fontSize);
+  const preferenceVersionRef = useRef(0);
+  const pendingWritesRef = useRef(0);
+  const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
+
   useEffect(() => {
     applyFontGlobally(font, fontSize);
   }, [font, fontSize]);
 
-  // Load from DB once user is available
   useEffect(() => {
-    if (!user) return;
-    (async () => {
-      const { data } = await supabase
+    const userId = user?.id;
+
+    if (!userId) {
+      const localFont = readStoredFont();
+      const localSize = readStoredSize();
+      fontRef.current = localFont;
+      fontSizeRef.current = localSize;
+      setFontState(localFont);
+      setFontSizeState(localSize);
+      return;
+    }
+
+    let active = true;
+    const versionAtStart = preferenceVersionRef.current;
+
+    const loadPreferences = async () => {
+      const { data, error } = await supabase
         .from("profiles")
         .select("app_font, app_font_size")
-        .eq("id", user.id)
-        .single();
-      if (data) {
-        const dbFont = (data as any).app_font as string | null;
-        const dbSize = (data as any).app_font_size as number | null;
-        if (dbFont) {
-          setFontState(dbFont);
-          localStorage.setItem("app-font", dbFont);
-        }
-        if (dbSize) {
-          setFontSizeState(dbSize);
-          localStorage.setItem("app-font-size", String(dbSize));
-        }
+        .eq("id", userId)
+        .maybeSingle();
+
+      if (!active) return;
+
+      if (error) {
+        console.error("Unable to load font preferences:", error);
+        return;
       }
-    })();
-  }, [user]);
+
+      // A local selection made while the request was in flight takes priority.
+      if (preferenceVersionRef.current !== versionAtStart) return;
+
+      const dbFont =
+        data?.app_font && FONT_OPTIONS.some((option) => option.id === data.app_font)
+          ? data.app_font
+          : readStoredFont(userId);
+      const dbSize =
+        typeof data?.app_font_size === "number" &&
+        Number.isInteger(data.app_font_size) &&
+        data.app_font_size >= 12 &&
+        data.app_font_size <= 24
+          ? data.app_font_size
+          : readStoredSize(userId);
+
+      fontRef.current = dbFont;
+      fontSizeRef.current = dbSize;
+      setFontState(dbFont);
+      setFontSizeState(dbSize);
+      storePreferences(dbFont, dbSize, userId);
+    };
+
+    void loadPreferences();
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   const persist = useCallback(
-    async (nextFont: string, nextSize: number) => {
-      localStorage.setItem("app-font", nextFont);
-      localStorage.setItem("app-font-size", String(nextSize));
-      if (!user) return;
+    (nextFont: string, nextSize: number, userId?: string) => {
+      storePreferences(nextFont, nextSize, userId);
+      setSaveError(null);
+
+      if (!userId) return;
+
+      pendingWritesRef.current += 1;
       setSaving(true);
-      try {
-        await supabase
-          .from("profiles")
-          .update({ app_font: nextFont, app_font_size: nextSize } as any)
-          .eq("id", user.id);
-      } finally {
-        setSaving(false);
-      }
+
+      writeQueueRef.current = writeQueueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          const { error } = await supabase
+            .from("profiles")
+            .update({
+              app_font: nextFont,
+              app_font_size: nextSize,
+            })
+            .eq("id", userId);
+
+          if (error) throw error;
+        })
+        .catch((error: unknown) => {
+          console.error("Unable to save font preferences:", error);
+          setSaveError("Your font preference is saved on this device, but syncing to your account failed.");
+        })
+        .finally(() => {
+          pendingWritesRef.current -= 1;
+          if (pendingWritesRef.current === 0) setSaving(false);
+        });
     },
-    [user]
+    []
   );
 
-  const setFont = (id: string) => {
-    setFontState(id);
-    persist(id, fontSize);
-  };
-  const setFontSize = (n: number) => {
-    setFontSizeState(n);
-    persist(font, n);
-  };
+  const setFont = useCallback(
+    (id: string) => {
+      if (!FONT_OPTIONS.some((option) => option.id === id)) {
+        console.error("Unknown font option:", id);
+        return;
+      }
+
+      preferenceVersionRef.current += 1;
+      fontRef.current = id;
+      setFontState(id);
+      applyFontGlobally(id, fontSizeRef.current);
+      persist(id, fontSizeRef.current, user?.id);
+    },
+    [persist, user?.id]
+  );
+
+  const setFontSize = useCallback(
+    (size: number) => {
+      if (!Number.isInteger(size) || size < 12 || size > 24) {
+        console.error("Font size must be an integer between 12 and 24.");
+        return;
+      }
+
+      preferenceVersionRef.current += 1;
+      fontSizeRef.current = size;
+      setFontSizeState(size);
+      applyFontGlobally(fontRef.current, size);
+      persist(fontRef.current, size, user?.id);
+    },
+    [persist, user?.id]
+  );
 
   return (
     <FontContext.Provider
@@ -143,7 +267,8 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
         setFont,
         setFontSize,
         saving,
-        isCursive: !!FONT_OPTIONS.find((f) => f.id === font)?.cursive,
+        saveError,
+        isCursive: !!FONT_OPTIONS.find((option) => option.id === font)?.cursive,
       }}
     >
       {children}
@@ -152,7 +277,7 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
 };
 
 export const useFont = () => {
-  const ctx = useContext(FontContext);
-  if (!ctx) throw new Error("useFont must be used within FontProvider");
-  return ctx;
+  const context = useContext(FontContext);
+  if (!context) throw new Error("useFont must be used within FontProvider");
+  return context;
 };
