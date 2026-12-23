@@ -153,7 +153,9 @@ serve(async (req) => {
     const status = error instanceof UpstreamError ? error.status : 500;
     const message = error instanceof UpstreamError
       ? error.message
-      : 'Transcription service temporarily unavailable';
+      : error instanceof Error && error.message.startsWith('OpenRouter is not configured')
+        ? error.message
+        : 'Transcription service temporarily unavailable';
     return new Response(
       JSON.stringify({ error: message }),
       { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
