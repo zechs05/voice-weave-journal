@@ -115,6 +115,12 @@ const buildPageHTML = (innerContent: string, fontCSS: string, fontImportUrl: str
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { width: ${PAGE_W_PX}px; height: ${PAGE_H_PX}px; overflow: hidden; font-family: ${fontCSS}; word-spacing: 0.15em; letter-spacing: 0.01em; }
+  .pdf-entry-body { display:block; font-size:var(--entry-body-font-size, 18px) !important; line-height:1.9; color:#374151; overflow-wrap:anywhere; }
+  .pdf-image-gallery { display:block; clear:both; width:100%; max-width:100%; margin:24px 0 28px; break-inside:avoid; page-break-inside:avoid; }
+  .pdf-image-grid { display:grid; width:100%; align-items:stretch; justify-content:start; }
+  .pdf-image-frame { position:relative; width:100%; aspect-ratio:4 / 3; overflow:hidden; border-radius:15px; border:1pt solid #d1d5db; background:#f3f4f6; break-inside:avoid; page-break-inside:avoid; }
+  .pdf-image-frame img { position:absolute; inset:0; display:block; width:100%; height:100%; max-width:100%; object-fit:cover; object-position:center; }
+  .pdf-hero-image { display:block; width:100%; height:100%; object-fit:cover; object-position:center; }
 </style></head><body>${innerContent}</body></html>`;
 };
 
@@ -248,14 +254,14 @@ const buildImageGalleryHTML = (photoUrls: string[], photoSize: PhotoSize, isRTL:
     const span = isLastOddImage ? "grid-column:1 / -1;" : "";
     const maxWidth = urls.length === 1 ? `max-width:${singleImageWidth}px;` : "";
     return `
-      <div style="position:relative;width:100%;${maxWidth}aspect-ratio:4 / 3;overflow:hidden;border-radius:15px;border:1pt solid #d1d5db;background:#f3f4f6;break-inside:avoid;page-break-inside:avoid;${span}">
-        <img src="${url}" alt="Journal photograph ${index + 1}" style="position:absolute;inset:0;display:block;width:100%;height:100%;max-width:100%;object-fit:cover;object-position:center;" crossorigin="anonymous" />
+      <div class="pdf-image-frame" style="${maxWidth}${span}">
+        <img src="${url}" alt="Journal photograph ${index + 1}" crossorigin="anonymous" />
       </div>`;
   }).join("");
 
   return `
-    <div style="display:block;clear:both;width:100%;max-width:100%;margin:24px 0 28px;direction:${dir};break-inside:avoid;page-break-inside:avoid;">
-      <div style="display:grid;width:100%;max-width:${urls.length === 1 ? singleImageWidth : galleryMaxWidth}px;grid-template-columns:${gridColumns};gap:${gap}px;align-items:stretch;justify-content:start;direction:${dir};">
+    <div class="pdf-image-gallery" style="direction:${dir};">
+      <div class="pdf-image-grid" style="max-width:${urls.length === 1 ? singleImageWidth : galleryMaxWidth}px;grid-template-columns:${gridColumns};gap:${gap}px;direction:${dir};">
         ${imagesHTML}
       </div>
     </div>`;
@@ -360,7 +366,7 @@ const buildEntryPageHTML = (
         <div style="font-size:var(--entry-title-font-size);font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
         <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
         ${photoHTML}
-        <div style="font-size:var(--entry-body-font-size);line-height:2;color:#374151;">${displayContent}</div>
+        <div class="pdf-entry-body" style="font-size:${fs.body}px !important;">${displayContent}</div>
         ${reflectionHTML}
       </div>`;
     if (idx < entries.length - 1) {
@@ -413,7 +419,7 @@ const buildSingleEntryHTML = (
         <div style="font-size:var(--entry-title-font-size);font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
         <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
         ${photoHTML}
-        <div style="font-size:var(--entry-body-font-size);line-height:2;color:#374151;">${displayContent}</div>
+        <div class="pdf-entry-body" style="font-size:${fs.body}px !important;">${displayContent}</div>
         ${reflectionHTML}
       </div>
     </div>`;
@@ -453,7 +459,7 @@ const buildMagazineEntryHTML = (
         <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;letter-spacing:0.06em;margin-bottom:6px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
         <div style="font-size:calc(var(--entry-title-font-size) + 6px);font-weight:700;color:#0a0a0a;line-height:1.1;margin-bottom:8px;font-style:italic;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
         <div style="width:48px;height:2px;background:#0a0a0a;margin:14px 0 22px;"></div>
-        <div style="font-size:var(--entry-body-font-size);line-height:1.85;color:#374151;column-count:2;column-gap:24px;">
+        <div class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:1.85;column-count:2;column-gap:24px;">
           <span style="float:left;font-size:${fs.body * 3.4}px;line-height:0.85;font-weight:700;padding:6px 8px 0 0;color:#0a0a0a;">${first}</span>${rest}
         </div>
         ${photoHTML}
@@ -484,8 +490,8 @@ const buildPhotoForwardEntryHTML = (
   const displayContent = escMultiline(content);
 
   const heroPhoto = entry.photoUrls && entry.photoUrls.length > 0
-    ? `<div style="width:100%;height:${Math.round(PAGE_H_PX * 0.42)}px;margin-bottom:28px;border-radius:0;overflow:hidden;">
-        <img src="${entry.photoUrls[0]}" style="width:100%;height:100%;object-fit:cover;" crossorigin="anonymous" />
+    ? `<div class="pdf-image-frame" style="width:100%;height:${Math.round(PAGE_H_PX * 0.42)}px;margin:0 0 28px;border-radius:0;overflow:hidden;">
+        <img class="pdf-hero-image" src="${entry.photoUrls[0]}" crossorigin="anonymous" />
       </div>`
     : `<div style="width:100%;height:${Math.round(PAGE_H_PX * 0.18)}px;margin-bottom:28px;background:linear-gradient(135deg,#fef3c7,#fde68a);border-radius:0;"></div>`;
 
@@ -654,7 +660,7 @@ export const generateBookHTML = (config: BookConfig, entries: JournalEntry[]): s
   .entry-title { font-size:18px;font-weight:600;color:#0a0a0a;margin-bottom:6px; }
   .entry-meta { font-size:11px;color:#9ca3af;margin-bottom:16px;font-style:italic; }
   .mood-badge { display:inline-block;background:#f5f5f5;padding:2px 8px;border-radius:10px;font-size:10px;margin-left:8px;font-style:normal; }
-  .entry-content { font-size:14px;line-height:1.9;color:#374151; }
+  .entry-content { font-size:${getFontSizePx(config.fontSize || "medium").body}px !important;line-height:1.9;color:#374151;overflow-wrap:anywhere; }
   .entry-divider { height:1px;background:#e5e7eb;margin:32px 0; }
   .back-cover { width:100%;height:100vh;background:#f5f5f4;display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-before:always; }
   .back-quote { font-size:14px;font-style:italic;color:#78716c;text-align:center;max-width:240px;margin-bottom:16px; }
