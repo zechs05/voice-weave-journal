@@ -18,7 +18,6 @@ import BookPreview from "@/components/book-builder/BookPreview";
 import { generateAndDownloadPDF, generatePreviewDataURL, type PhotoSize, type FontSize } from "@/lib/generateBookPDF";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ImageIcon } from "lucide-react";
-import { Slider } from "@/components/ui/slider";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type Step = 1 | 2 | 3 | 4;
@@ -386,24 +385,33 @@ const BookBuilderPage = () => {
                   <FontSelector selected={font} onSelect={setFont} />
                 </div>
 
-                {/* Font Size Slider */}
+                {/* Font Size */}
                 <div>
                   <p className="text-sm font-medium text-foreground mb-3 flex items-center gap-2">
                     <Type className="w-4 h-4" />
                     Font Size: <span className="text-primary">{fontSizeLabels[fontSize]}</span>
                   </p>
-                  <Slider
-                    value={[fontSizeSliderValue]}
-                    onValueChange={handleFontSizeSlider}
-                    min={0}
-                    max={2}
-                    step={1}
-                    className="w-full"
-                  />
-                  <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                    <span>Small</span>
-                    <span>Medium</span>
-                    <span>Large</span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { value: "small" as FontSize, label: "Small", pixels: 12 },
+                      { value: "medium" as FontSize, label: "Medium", pixels: 18 },
+                      { value: "large" as FontSize, label: "Large", pixels: 20 },
+                    ]).map((option) => (
+                      <Button
+                        key={option.value}
+                        type="button"
+                        size="sm"
+                        variant={fontSize === option.value ? "default" : "outline"}
+                        aria-pressed={fontSize === option.value}
+                        onClick={() => setFontSize(option.value)}
+                        className="rounded-xl"
+                      >
+                        <span className="flex flex-col items-center leading-tight">
+                          <span>{option.label}</span>
+                          <span className="text-xs opacity-75">{option.pixels}px</span>
+                        </span>
+                      </Button>
+                    ))}
                   </div>
                 </div>
 
