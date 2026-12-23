@@ -60,6 +60,7 @@ async function fetchModels(apiKey: string): Promise<OpenRouterModel[]> {
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  if (handleCors(req, res)) return;
   if (req.method !== "GET" && req.method !== "POST") return methodNotAllowed(res, ["GET", "POST"]);
 
   try {
