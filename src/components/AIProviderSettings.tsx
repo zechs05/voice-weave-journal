@@ -23,21 +23,19 @@ export default function AIProviderSettings() {
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState("");
 
-  const loadSettings = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await callVercelAI<AISettings>("ai-settings", { method: "GET" });
-      setSettings(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to load AI settings.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    void loadSettings();
+    let active = true;
+    (async () => {
+      try {
+        const data = await callVercelAI<AISettings>("ai-settings", { method: "GET" });
+        if (active) setSettings(data);
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : "Unable to load AI settings.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
   }, []);
 
   const testConnection = async () => {
