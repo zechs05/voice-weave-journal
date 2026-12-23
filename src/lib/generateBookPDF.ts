@@ -88,7 +88,7 @@ const PAGE_H_PX = Math.round(PAGE_H_MM * 3.7795 * SCALE);
 
 const getFontSizePx = (size: FontSize): { body: number; title: number; meta: number } => {
   switch (size) {
-    case "small": return { body: 47, title: 68, meta: 68 };
+    case "small": return { body: 48, title: 68, meta: 68 };
     case "large": return { body: 75, title: 68, meta: 68 };
     case "medium":
     default: return { body: 68, title: 68, meta: 68 };
@@ -97,16 +97,11 @@ const getFontSizePx = (size: FontSize): { body: number; title: number; meta: num
 
 const getEntryTypographyStyle = (size: FontSize): string => {
   const fs = getFontSizePx(size);
-  return `--entry-title-font-size:${fs.title}px;--entry-meta-font-size:${fs.meta}px;--entry-body-font-size:${fs.body}px;`;
+  return `--entry-title-font-size:${fs.title}px;--entry-meta-font-size:${fs.meta}px !important;--entry-body-font-size:${fs.body}px;`;
 };
 
-const getCoverFontSizes = (size: FontSize): { subtitle: number; title: number; year: number; avatar: number } => {
-  switch (size) {
-    case "small": return { subtitle: 68, title: 68, year: 68, avatar: 200 };
-    case "large": return { subtitle: 68, title: 68, year: 68, avatar: 280 };
-    case "medium":
-    default: return { subtitle: 68, title: 68, year: 68, avatar: 240 };
-  }
+const getCoverFontSizes = (_size: FontSize): { subtitle: number; title: number; year: number; avatar: number } => {
+  return { subtitle: 68, title: 68, year: 68, avatar: 240 };
 };
 
 const buildPageHTML = (innerContent: string, fontCSS: string, fontImportUrl: string, bodyFontSize = 18): string => {
@@ -276,7 +271,7 @@ const buildSoulReflectionHTML = (reflection: string, fontSize: number): string =
     <div style="margin-top:28px;padding:16px 20px;border-radius:14px;background:linear-gradient(135deg, rgba(139,92,246,0.08), rgba(236,72,153,0.06));border:1px solid rgba(139,92,246,0.15);">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
         <span style="font-size:${14 * SCALE}px;">✨</span>
-        <span style="font-size:68px;font-weight:600;color:#7c3aed;letter-spacing:0.04em;">Message from Your Soul</span>
+        <span style="font-size:68px !important;font-weight:600;color:#7c3aed;letter-spacing:0.04em;">Message from Your Soul</span>
       </div>
       <p style="font-size:${fontSize}px;line-height:1.7;color:#4b5563;font-style:italic;">"${escapeHtml(reflection)}"</p>
     </div>`;
@@ -358,15 +353,15 @@ const buildEntryPageHTML = (
     const rtl = isRTLText(content);
     const dirAttr = rtl ? 'direction:rtl;text-align:right;' : '';
     const displayContent = escMultiline(content);
-    const moodBadge = mood ? `<span style="display:inline-block;background:#f5f5f5;padding:2px 10px;border-radius:10px;font-size:${fs.meta}px;margin-left:10px;font-style:normal;">${escapeHtml(mood)}</span>` : "";
+    const moodBadge = mood ? `<span style="display:inline-block;background:#f5f5f5;padding:2px 10px;border-radius:10px;font-size:${fs.meta}px !important;margin-left:10px;font-style:normal;">${escapeHtml(mood)}</span>` : "";
 
     const photoHTML = buildImageGalleryHTML(entry.photoUrls || [], config.photoSize || "medium", rtl);
     const reflectionHTML = buildSoulReflectionHTML(entry.soul_reflection || "", fs.body);
 
     entriesHTML += `
       <div style="margin-bottom:0;${dirAttr}${entryTypography}">
-        <div style="font-size:var(--entry-title-font-size);font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
-        <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
+        <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+        <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
         ${photoHTML}
         <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:2;color:#374151;">${displayContent}</p>
         ${reflectionHTML}
@@ -408,7 +403,7 @@ const buildSingleEntryHTML = (
   const rtl = isRTLText(content);
   const dirAttr = rtl ? 'direction:rtl;text-align:right;' : '';
   const displayContent = escMultiline(content);
-  const moodBadge = mood ? `<span style="display:inline-block;background:#f5f5f5;padding:2px 10px;border-radius:10px;font-size:${fs.meta}px;margin-left:10px;font-style:normal;">${escapeHtml(mood)}</span>` : "";
+  const moodBadge = mood ? `<span style="display:inline-block;background:#f5f5f5;padding:2px 10px;border-radius:10px;font-size:${fs.meta}px !important;margin-left:10px;font-style:normal;">${escapeHtml(mood)}</span>` : "";
 
   const photoHTML = buildImageGalleryHTML(entry.photoUrls || [], config.photoSize || "medium", rtl);
   const reflectionHTML = buildSoulReflectionHTML(entry.soul_reflection || "", fs.body);
@@ -418,8 +413,8 @@ const buildSingleEntryHTML = (
       ${bgSVG}
       ${watermarkHTML}
       <div style="position:relative;z-index:1;">
-        <div style="font-size:var(--entry-title-font-size);font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
-        <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
+        <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+        <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
         ${photoHTML}
         <div class="pdf-entry-body" style="font-size:${fs.body}px !important;">${displayContent}</div>
         ${reflectionHTML}
@@ -458,8 +453,8 @@ const buildMagazineEntryHTML = (
       ${bgSVG}
       ${watermarkHTML}
       <div style="position:relative;z-index:1;">
-        <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;letter-spacing:0.06em;margin-bottom:6px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
-        <div style="font-size:var(--entry-title-font-size);font-weight:700;color:#0a0a0a;line-height:1.1;margin-bottom:8px;font-style:italic;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+        <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;letter-spacing:0.06em;margin-bottom:6px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
+        <div style="font-size:var(--entry-title-font-size) !important;font-weight:700;color:#0a0a0a;line-height:1.1;margin-bottom:8px;font-style:italic;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
         <div style="width:48px;height:2px;background:#0a0a0a;margin:14px 0 22px;"></div>
         <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:1.85;color:#374151;column-count:2;column-gap:24px;">
           <span style="float:left;font-size:${fs.body * 3.4}px;line-height:0.85;font-weight:700;padding:6px 8px 0 0;color:#0a0a0a;">${first}</span>${rest}
@@ -509,8 +504,8 @@ const buildPhotoForwardEntryHTML = (
       <div style="position:relative;z-index:1;">
         ${heroPhoto}
         <div style="padding:0 56px 60px;">
-          <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;letter-spacing:0.06em;margin-bottom:8px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
-          <div style="font-size:var(--entry-title-font-size);font-weight:600;color:#0a0a0a;margin-bottom:18px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+          <div style="font-size:var(--entry-meta-font-size) !important;color:#9ca3af;letter-spacing:0.06em;margin-bottom:8px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
+          <div style="font-size:var(--entry-title-font-size) !important;font-weight:600;color:#0a0a0a;margin-bottom:18px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
           <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:1.95;color:#374151;">${displayContent}</p>
           ${extraPhotos}
           ${reflectionHTML}
@@ -657,14 +652,14 @@ export const generateBookHTML = (config: BookConfig, entries: JournalEntry[]): s
   .pdf-entry-body, .entry-content, .journal-entry-content, .entry-body { font-size: var(--print-body-font-size) !important; }
   .cover-page { width:100%;height:100vh;background:${coverGradient};display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-after:always;position:relative;overflow:hidden; }
   .cover-page .cover-text { color:${coverColor};text-align:center;position:relative;z-index:2; }
-  .cover-page .cover-subtitle { font-size:68px;letter-spacing:0.3em;text-transform:uppercase;opacity:0.7;margin-bottom:8px; }
-  .cover-page .cover-name { font-size:68px;font-weight:600;margin-bottom:4px;${config.cover === "minimalist" ? "font-style:italic;" : ""} }
-  .cover-page .cover-year { font-size:68px;letter-spacing:0.2em;text-transform:uppercase;opacity:0.5;margin-top:12px; }
+  .cover-page .cover-subtitle { font-size:68px !important;letter-spacing:0.3em;text-transform:uppercase;opacity:0.7;margin-bottom:8px; }
+  .cover-page .cover-name { font-size:68px !important;font-weight:600;margin-bottom:4px;${config.cover === "minimalist" ? "font-style:italic;" : ""} }
+  .cover-page .cover-year { font-size:68px !important;letter-spacing:0.2em;text-transform:uppercase;opacity:0.5;margin-top:12px; }
   .cover-avatar { width:72px;height:72px;border-radius:50%;object-fit:cover;border:2px solid ${config.cover === "minimalist" || config.cover === "botanical" ? "#d6d3d1" : "rgba(255,255,255,0.3)"};margin-bottom:16px; }
   .entry-page { width:100%;min-height:${isOnePerPage ? "100vh" : "auto"};padding:48px 36px;position:relative;background-color:white;${isOnePerPage ? "page-break-after:always;" : ""} }
-  .entry-title { font-size:68px;font-weight:600;color:#0a0a0a;margin-bottom:6px; }
-  .entry-meta { font-size:68px;color:#9ca3af;margin-bottom:16px;font-style:italic; }
-  .mood-badge { display:inline-block;background:#f5f5f5;padding:2px 8px;border-radius:10px;font-size:68px;margin-left:8px;font-style:normal; }
+  .entry-title { font-size:68px !important;font-weight:600;color:#0a0a0a;margin-bottom:6px; }
+  .entry-meta { font-size:68px !important;color:#9ca3af;margin-bottom:16px;font-style:italic; }
+  .mood-badge { display:inline-block;background:#f5f5f5;padding:2px 8px;border-radius:10px;font-size:68px !important;margin-left:8px;font-style:normal; }
   .entry-content { display:block;font-size:${getFontSizePx(config.fontSize || "medium").body}px !important;line-height:1.9;color:#374151;overflow-wrap:anywhere; }
   .entry-divider { height:1px;background:#e5e7eb;margin:32px 0; }
   .back-cover { width:100%;height:100vh;background:#f5f5f4;display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-before:always; }
