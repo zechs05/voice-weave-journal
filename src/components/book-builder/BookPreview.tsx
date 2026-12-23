@@ -13,6 +13,7 @@ interface BookPreviewProps {
   yearRange: string;
   avatarUrl: string | null;
   showAvatar: boolean;
+  fontSize: "small" | "medium" | "large";
 }
 
 const BookPreview = ({
@@ -25,8 +26,10 @@ const BookPreview = ({
   yearRange,
   avatarUrl,
   showAvatar,
+  fontSize,
 }: BookPreviewProps) => {
   const fontConfig = getFontConfig(font);
+  const entryPreviewSizes = fontSize === "small" ? { title: "5px", meta: "4px", body: "4px" } : fontSize === "large" ? { title: "9px", meta: "6px", body: "6px" } : { title: "7px", meta: "5px", body: "5px" };
 
   const getPageBgStyle = (): React.CSSProperties => {
     if (background === "lined") {
@@ -81,9 +84,9 @@ const BookPreview = ({
               <div className="absolute bottom-2 right-2 text-[8px] opacity-10 font-display">✦</div>
             )}
             <div style={{ fontFamily: fontConfig.css }}>
-              <p className="text-[7px] font-semibold text-stone-800 mb-0.5">Morning Reflection</p>
-              <p className="text-[5px] text-stone-400 mb-1">Mar 1, 2026 · Happy</p>
-              <p className="text-[5px] text-stone-600 leading-relaxed">
+              <p className="font-semibold text-stone-800 mb-0.5" style={{ fontSize: entryPreviewSizes.title }}>Morning Reflection</p>
+              <p className="text-stone-400 mb-1" style={{ fontSize: entryPreviewSizes.meta }}>Mar 1, 2026 · Happy</p>
+              <p className="text-stone-600 leading-relaxed" style={{ fontSize: entryPreviewSizes.body }}>
                 Today I woke up feeling grateful for the small things. The morning light through my window...
               </p>
             </div>
