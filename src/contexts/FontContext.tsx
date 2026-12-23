@@ -79,10 +79,21 @@ const readStoredSize = (userId?: string): number => {
 };
 
 const hasLocalSelection = (userId?: string): boolean => {
-  return userId
-    ? localStorage.getItem(getUserStorageKey(LOCAL_SELECTION_KEY, userId)) === "true" ||
+  const hasStoredFont = userId
+    ? localStorage.getItem(getUserStorageKey(FONT_STORAGE_KEY, userId)) !== null ||
+      localStorage.getItem(FONT_STORAGE_KEY) !== null
+    : localStorage.getItem(FONT_STORAGE_KEY) !== null;
+  const hasStoredSize = userId
+    ? localStorage.getItem(getUserStorageKey(SIZE_STORAGE_KEY, userId)) !== null ||
+      localStorage.getItem(SIZE_STORAGE_KEY) !== null
+    : localStorage.getItem(SIZE_STORAGE_KEY) !== null;
+
+  return hasStoredFont || hasStoredSize || (
+    userId
+      ? localStorage.getItem(getUserStorageKey(LOCAL_SELECTION_KEY, userId)) === "true" ||
         localStorage.getItem(LOCAL_SELECTION_KEY) === "true"
-    : localStorage.getItem(LOCAL_SELECTION_KEY) === "true";
+      : localStorage.getItem(LOCAL_SELECTION_KEY) === "true"
+  );
 };
 
 const markLocalSelection = (userId?: string) => {
@@ -130,7 +141,7 @@ const applyFontGlobally = (fontId: string, size: number) => {
 };
 
 export const FontProvider = ({ children }: { children: ReactNode }) => {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
 
   // Inter (Modern) is the explicit default. A valid saved preference takes
   // priority, and its CSS variables are written during state initialization.
@@ -151,6 +162,10 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
+    // Do not treat the temporary null user during session restoration as a
+    // signed-out state. Wait until AuthProvider has resolved the session.
+    if (authLoading) return;
+
     const userId = user?.id;
 
     if (!userId) {
@@ -221,7 +236,7 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       active = false;
     };
-  }, [user?.id]);
+  }, [authLoading, user?.id]);
 
   const persist = useCallback(
     (nextFont: string, nextSize: number, userId?: string) => {
