@@ -95,6 +95,11 @@ const getFontSizePx = (size: FontSize): { body: number; title: number; meta: num
   }
 };
 
+const getEntryTypographyStyle = (size: FontSize): string => {
+  const fs = getFontSizePx(size);
+  return `--entry-title-font-size:${fs.title}px;--entry-meta-font-size:${fs.meta}px;--entry-body-font-size:${fs.body}px;`;
+};
+
 const getCoverFontSizes = (size: FontSize): { subtitle: number; title: number; year: number; avatar: number } => {
   switch (size) {
     case "small": return { subtitle: 28, title: 80, year: 24, avatar: 200 };
@@ -160,48 +165,55 @@ const renderHTMLToCanvas = async (html: string): Promise<HTMLCanvasElement> => {
   iframe.style.cssText = `position:fixed;left:-9999px;top:0;width:${PAGE_W_PX}px;height:${PAGE_H_PX}px;border:none;opacity:0;`;
   document.body.appendChild(iframe);
 
-  const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
-  if (!iframeDoc) throw new Error("Cannot access iframe document");
+  try {
+    const iframeDoc = iframe.contentDocument || iframe.contentWindow?.document;
+    if (!iframeDoc) throw new Error("Cannot access the PDF rendering document");
 
-  iframeDoc.open();
-  iframeDoc.write(html);
-  iframeDoc.close();
+    iframeDoc.open();
+    iframeDoc.write(html);
+    iframeDoc.close();
 
-  await new Promise<void>((resolve) => {
-    iframe.onload = () => resolve();
-    setTimeout(resolve, 3000);
-  });
-  await waitForFonts(iframeDoc);
+    await new Promise<void>((resolve) => {
+      let settled = false;
+      const finish = () => {
+        if (settled) return;
+        settled = true;
+        resolve();
+      };
+      iframe.onload = finish;
+      window.setTimeout(finish, 3000);
+    });
+    await waitForFonts(iframeDoc);
 
-  // Wait for all images inside the iframe to fully load
-  const iframeImages = Array.from(iframeDoc.querySelectorAll("img"));
-  if (iframeImages.length > 0) {
-    await Promise.all(
-      iframeImages.map(
-        (img) =>
-          new Promise<void>((resolve) => {
-            if (img.complete && img.naturalWidth > 0) return resolve();
-            img.onload = () => resolve();
-            img.onerror = () => resolve();
-          })
-      )
-    );
-    // Extra settling time for images
-    await new Promise((r) => setTimeout(r, 300));
+    const iframeImages = Array.from(iframeDoc.querySelectorAll("img"));
+    if (iframeImages.length > 0) {
+      await Promise.all(
+        iframeImages.map((img) => new Promise<void>((resolve) => {
+          if (img.complete) return resolve();
+          img.onload = () => resolve();
+          img.onerror = () => resolve();
+        }))
+      );
+      await new Promise((resolve) => window.setTimeout(resolve, 300));
+    }
+
+    return await html2canvas(iframeDoc.body, {
+      width: PAGE_W_PX,
+      height: PAGE_H_PX,
+      scale: 1,
+      useCORS: true,
+      allowTaint: false,
+      logging: false,
+      backgroundColor: "#ffffff",
+    });
+  } catch (error) {
+    console.error("PDF page rendering failed:", error);
+    throw error instanceof Error
+      ? new Error(`PDF page rendering failed: ${error.message}`)
+      : new Error("PDF page rendering failed due to an unknown browser rendering error");
+  } finally {
+    iframe.remove();
   }
-
-  const canvas = await html2canvas(iframeDoc.body, {
-    width: PAGE_W_PX,
-    height: PAGE_H_PX,
-    scale: 1,
-    useCORS: true,
-    allowTaint: true,
-    logging: false,
-    backgroundColor: null,
-  });
-
-  document.body.removeChild(iframe);
-  return canvas;
 };
 
 const addCanvasToPDF = (pdf: jsPDF, canvas: HTMLCanvasElement, addNewPage: boolean) => {
@@ -328,7 +340,7 @@ const buildEntryPageHTML = (
     ? `<div style="position:absolute;bottom:30px;right:36px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
     : "";
   const fs = getFontSizePx(config.fontSize || "medium");
-  const entryTypography = `--entry-title-font-size:var(--entry-title-font-size);--entry-meta-font-size:var(--entry-meta-font-size);--entry-body-font-size:var(--entry-body-font-size);`;
+  const entryTypography = getEntryTypographyStyle(config.fontSize || "medium");
 
   let entriesHTML = "";
   entries.forEach((entry, idx) => {
@@ -380,6 +392,7 @@ const buildSingleEntryHTML = (
     ? `<div style="position:absolute;bottom:30px;right:36px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
     : "";
   const fs = getFontSizePx(config.fontSize || "medium");
+  const entryTypography = getEntryTypographyStyle(config.fontSize || "medium");
 
   const date = format(new Date(entry.created_at), "EEEE, MMMM d, yyyy");
   const mood = entry.mood ? entry.mood.charAt(0).toUpperCase() + entry.mood.slice(1) : "";
@@ -420,6 +433,7 @@ const buildMagazineEntryHTML = (
     ? `<div style="position:absolute;bottom:30px;right:36px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
     : "";
   const fs = getFontSizePx(config.fontSize || "medium");
+  const entryTypography = getEntryTypographyStyle(config.fontSize || "medium");
   const date = format(new Date(entry.created_at), "EEEE, MMMM d, yyyy");
   const mood = entry.mood ? entry.mood.charAt(0).toUpperCase() + entry.mood.slice(1) : "";
   const content = (entry.enhanced_text || entry.original_transcription || "No content");
@@ -440,7 +454,7 @@ const buildMagazineEntryHTML = (
         <div style="font-size:calc(var(--entry-title-font-size) + 6px);font-weight:700;color:#0a0a0a;line-height:1.1;margin-bottom:8px;font-style:italic;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
         <div style="width:48px;height:2px;background:#0a0a0a;margin:14px 0 22px;"></div>
         <div style="font-size:var(--entry-body-font-size);line-height:1.85;color:#374151;column-count:2;column-gap:24px;">
-          <span style="float:left;font-size:calc(var(--entry-body-font-size) * 3.4);line-height:0.85;font-weight:700;padding:6px 8px 0 0;color:#0a0a0a;">${first}</span>${rest}
+          <span style="float:left;font-size:${fs.body * 3.4}px;line-height:0.85;font-weight:700;padding:6px 8px 0 0;color:#0a0a0a;">${first}</span>${rest}
         </div>
         ${photoHTML}
         ${reflectionHTML}
@@ -461,6 +475,7 @@ const buildPhotoForwardEntryHTML = (
     ? `<div style="position:absolute;bottom:30px;right:36px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
     : "";
   const fs = getFontSizePx(config.fontSize || "medium");
+  const entryTypography = getEntryTypographyStyle(config.fontSize || "medium");
   const date = format(new Date(entry.created_at), "EEEE, MMMM d, yyyy");
   const mood = entry.mood ? entry.mood.charAt(0).toUpperCase() + entry.mood.slice(1) : "";
   const content = (entry.enhanced_text || entry.original_transcription || "No content");
