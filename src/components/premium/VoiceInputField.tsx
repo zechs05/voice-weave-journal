@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Mic, Square, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { supabase } from "@/integrations/supabase/client";
+import { callVercelAI } from "@/lib/vercelAI";
 import { useToast } from "@/hooks/use-toast";
 
 interface VoiceInputFieldProps {
@@ -84,28 +84,22 @@ const VoiceInputField = ({
       const base64Audio = await base64Promise;
 
       // Transcribe
-      const { data: transcribeData, error: transcribeError } = await supabase.functions.invoke("transcribe-audio", {
+      const transcribeData = await callVercelAI<{ text: string }>("transcribe-audio", {
         body: { audio: base64Audio },
       });
-
-      if (transcribeError) throw new Error(transcribeError.message);
-      if (transcribeData.error) throw new Error(transcribeData.error);
 
       let resultText = transcribeData.text;
 
       // Optionally summarize with AI
       if (summarize && resultText) {
-        const { data: enhanceData, error: enhanceError } = await supabase.functions.invoke("enhance-text", {
-          body: { 
-            text: resultText, 
-            tone: 'summary',
-            customPrompt: summaryPrompt
+        const enhanceData = await callVercelAI<{ enhancedText: string }>("enhance-text", {
+          body: {
+            text: resultText,
+            tone: "summary",
+            customPrompt: summaryPrompt,
           },
         });
-
-        if (!enhanceError && enhanceData?.enhancedText) {
-          resultText = enhanceData.enhancedText;
-        }
+        if (enhanceData.enhancedText) resultText = enhanceData.enhancedText;
       }
 
       if (resultText) {
