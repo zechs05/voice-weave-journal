@@ -14,9 +14,16 @@ export type ApiResponse = {
 
 const ALLOWED_ORIGINS = new Set([
   "https://voice-weave-journal.lovable.app",
-  "https://voice-weave-journal-hettpjmnj-zechs05s-projects.vercel.app",
+  "https://voice-weave-journal-xl.vercel.app",
   "https://voice-weave-journal.vercel.app",
 ]);
+
+function isAllowedOrigin(origin: string): boolean {
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+
+  // Allow this project's generated Vercel deployment URLs, but no other Vercel projects.
+  return /^https:\/\/voice-weave-journal(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin);
+}
 
 function headerValue(value: string | string[] | undefined): string {
   return Array.isArray(value) ? value[0] ?? "" : value ?? "";
@@ -24,7 +31,12 @@ function headerValue(value: string | string[] | undefined): string {
 
 export function handleCors(req: ApiRequest, res: ApiResponse): boolean {
   const origin = headerValue(req.headers.origin);
-  if (ALLOWED_ORIGINS.has(origin)) {
+  if (origin && !isAllowedOrigin(origin)) {
+    res.status(403).json({ error: "Origin is not allowed to access this API." });
+    return true;
+  }
+
+  if (origin) {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
