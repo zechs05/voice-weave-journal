@@ -452,6 +452,7 @@ const BookBuilderPage = () => {
                   yearRange={yearRange}
                   avatarUrl={avatarUrl}
                   showAvatar={showAvatar}
+                  fontSize={fontSize}
                 />
 
                 {/* Summary */}
