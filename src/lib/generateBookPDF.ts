@@ -366,7 +366,7 @@ const buildEntryPageHTML = (
         <div style="font-size:var(--entry-title-font-size);font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
         <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
         ${photoHTML}
-        <div class="pdf-entry-body" style="font-size:${fs.body}px !important;">${displayContent}</div>
+        <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:2;color:#374151;">${displayContent}</p>
         ${reflectionHTML}
       </div>`;
     if (idx < entries.length - 1) {
@@ -459,9 +459,9 @@ const buildMagazineEntryHTML = (
         <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;letter-spacing:0.06em;margin-bottom:6px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
         <div style="font-size:calc(var(--entry-title-font-size) + 6px);font-weight:700;color:#0a0a0a;line-height:1.1;margin-bottom:8px;font-style:italic;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
         <div style="width:48px;height:2px;background:#0a0a0a;margin:14px 0 22px;"></div>
-        <div class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:1.85;column-count:2;column-gap:24px;">
+        <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:1.85;color:#374151;column-count:2;column-gap:24px;">
           <span style="float:left;font-size:${fs.body * 3.4}px;line-height:0.85;font-weight:700;padding:6px 8px 0 0;color:#0a0a0a;">${first}</span>${rest}
-        </div>
+        </p>
         ${photoHTML}
         ${reflectionHTML}
       </div>
@@ -509,7 +509,7 @@ const buildPhotoForwardEntryHTML = (
         <div style="padding:0 56px 60px;">
           <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;letter-spacing:0.06em;margin-bottom:8px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
           <div style="font-size:calc(var(--entry-title-font-size) + 4px);font-weight:600;color:#0a0a0a;margin-bottom:18px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
-          <div style="font-size:var(--entry-body-font-size);line-height:1.95;color:#374151;">${displayContent}</div>
+          <p class="pdf-entry-body" style="font-size:${fs.body}px !important;line-height:1.95;color:#374151;">${displayContent}</p>
           ${extraPhotos}
           ${reflectionHTML}
         </div>
@@ -660,7 +660,7 @@ export const generateBookHTML = (config: BookConfig, entries: JournalEntry[]): s
   .entry-title { font-size:18px;font-weight:600;color:#0a0a0a;margin-bottom:6px; }
   .entry-meta { font-size:11px;color:#9ca3af;margin-bottom:16px;font-style:italic; }
   .mood-badge { display:inline-block;background:#f5f5f5;padding:2px 8px;border-radius:10px;font-size:10px;margin-left:8px;font-style:normal; }
-  .entry-content { font-size:${getFontSizePx(config.fontSize || "medium").body}px !important;line-height:1.9;color:#374151;overflow-wrap:anywhere; }
+  .entry-content { display:block;font-size:${getFontSizePx(config.fontSize || "medium").body}px !important;line-height:1.9;color:#374151;overflow-wrap:anywhere; }
   .entry-divider { height:1px;background:#e5e7eb;margin:32px 0; }
   .back-cover { width:100%;height:100vh;background:#f5f5f4;display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-before:always; }
   .back-quote { font-size:14px;font-style:italic;color:#78716c;text-align:center;max-width:240px;margin-bottom:16px; }
@@ -697,7 +697,7 @@ export const generateBookHTML = (config: BookConfig, entries: JournalEntry[]): s
     html += watermarkHTML;
     html += `<div class="entry-title">${escapeHtml(entry.title || "Untitled Entry")}</div>`;
     html += `<div class="entry-meta">${escapeHtml(date)}${mood ? `<span class="mood-badge">${escapeHtml(mood)}</span>` : ""}</div>`;
-    html += `<div class="entry-content">${content}</div>`;
+    html += `<p class="entry-content" style="font-size:${getFontSizePx(config.fontSize || "medium").body}px !important;line-height:1.9;color:#374151;overflow-wrap:anywhere;">${content}</p>`;
     if (!isOnePerPage && idx < entries.length - 1) html += `<div class="entry-divider"></div>`;
     html += `</div>`;
   });
