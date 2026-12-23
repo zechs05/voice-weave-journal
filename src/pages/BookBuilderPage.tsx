@@ -226,8 +226,13 @@ const BookBuilderPage = () => {
 
       toast({ title: "Book Downloaded! 📖", description: `${entries.length} entries compiled into your Soul Book PDF.` });
     } catch (err) {
-      console.error(err);
-      toast({ title: "Generation Failed", description: "Something went wrong.", variant: "destructive" });
+      console.error("Soul Book PDF generation failed:", err);
+      const message = err instanceof Error ? err.message : "Unknown PDF generation error";
+      toast({
+        title: "Generation Failed",
+        description: message.length > 180 ? `${message.slice(0, 177)}...` : message,
+        variant: "destructive",
+      });
     } finally {
       setGenerating(false);
       setProgressMsg("");
