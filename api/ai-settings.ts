@@ -1,4 +1,4 @@
-import { authenticateAdmin, handleCors, methodNotAllowed, type ApiRequest, type ApiResponse } from "./_lib/http";
+import { authenticateAdmin, handleCors, methodNotAllowed, type ApiRequest, type ApiResponse } from "./_lib/http.js";
 
 const TEXT_MODEL = "deepseek-flash";
 const TRANSCRIPTION_MODEL = "deepseek-asr";
