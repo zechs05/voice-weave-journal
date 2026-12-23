@@ -85,17 +85,23 @@ const PAGE_H_MM = 210;
 // The HTML layout uses standard CSS pixels for A5. html2canvas creates a
 // four-times larger raster for print quality without changing CSS typography.
 const CSS_PX_PER_MM = 96 / 25.4;
-const SCALE = 4;
+// Keep the A5 layout viewport fixed. Reduce raster scale on memory-constrained
+// phones to avoid allocating oversized canvases for every page.
+const LAYOUT_REFERENCE_SCALE = 4;
+const getRenderScale = (): number => {
+  const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return typeof deviceMemory === "number" && deviceMemory <= 4 ? 2 : 3;
+};
 const PAGE_W_PX = Math.round(PAGE_W_MM * CSS_PX_PER_MM);
 const PAGE_H_PX = Math.round(PAGE_H_MM * CSS_PX_PER_MM);
-const cssPx = (value: number): number => value / SCALE;
+const cssPx = (value: number): number => value / LAYOUT_REFERENCE_SCALE;
 
 const getFontSizePx = (size: FontSize): { body: number; title: number; meta: number } => {
   switch (size) {
-    case "small": return { body: 18, title: 25, meta: 25 };
-    case "large": return { body: 30, title: 25, meta: 25 };
+    case "small": return { body: 12, title: 25, meta: 12 };
+    case "large": return { body: 20, title: 25, meta: 12 };
     case "medium":
-    default: return { body: 25, title: 25, meta: 25 };
+    default: return { body: 18, title: 25, meta: 12 };
   }
 };
 
@@ -207,7 +213,7 @@ const renderHTMLToCanvas = async (html: string): Promise<HTMLCanvasElement> => {
     return await html2canvas(iframeDoc.body, {
       width: PAGE_W_PX,
       height: PAGE_H_PX,
-      scale: SCALE,
+      scale: getRenderScale(),
       useCORS: true,
       allowTaint: false,
       logging: false,
