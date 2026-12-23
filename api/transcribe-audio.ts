@@ -19,7 +19,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (!config.apiKey) return res.status(503).json({ error: "OpenRouter is not configured. Add OPENROUTER_API_KEY in Vercel Environment Variables." });
 
     const languageOverride = body.languageOverride;
-    const selectedModel = typeof body.model === "string" && /^[a-zA-Z0-9._:/-]{1,180}$/.test(body.model) ? body.model : config.transcriptionModel;\n    const response = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
+    const selectedModel = typeof body.model === "string" && /^[a-zA-Z0-9._:/-]{1,180}$/.test(body.model) ? body.model : config.transcriptionModel;
+    const response = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
       method: "POST",
       headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
