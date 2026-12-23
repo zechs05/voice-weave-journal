@@ -142,6 +142,19 @@ serve(async (req) => {
     }
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: activeSubscription, error: subscriptionError } = await admin
+      .from("subscriptions")
+      .select("id")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .maybeSingle();
+    if (subscriptionError) throw subscriptionError;
+    if (!activeSubscription) {
+      return Response.json({ error: "An active Premium subscription is required to export a Soul Book." }, {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     let query = admin.from("journal_entries").select("*").eq("user_id", user.id).order("created_at", { ascending: true });
     if (config.startDate) query = query.gte("created_at", new Date(config.startDate).toISOString());
     if (config.endDate) query = query.lte("created_at", new Date(config.endDate + "T23:59:59.999").toISOString());
