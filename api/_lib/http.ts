@@ -41,7 +41,7 @@ export function handleCors(req: ApiRequest, res: ApiResponse): boolean {
     res.setHeader("Access-Control-Allow-Origin", origin);
     res.setHeader("Vary", "Origin");
     res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Supabase-Url, X-Supabase-Key");
     res.setHeader("Access-Control-Max-Age", "86400");
   }
   if (req.method === "OPTIONS") {
@@ -60,13 +60,24 @@ export async function authenticate(
   req: ApiRequest
 ): Promise<{ user: User; supabase: SupabaseClient } | null> {
   const authorization = headerValue(req.headers.authorization);
-  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
-  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const anonKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const url = headerValue(req.headers["x-supabase-url"]);
+  const anonKey = headerValue(req.headers["x-supabase-key"]);
 
+  // These are the same public Supabase project settings already used by the
+  // signed-in browser client. The user's access token is still verified by
+  // Supabase Auth, so no service-role key or server-side Supabase secret is needed.
   if (!token || !url || !anonKey) return null;
 
-  const supabase = createClient(url, anonKey, {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+    if (parsedUrl.protocol !== "https:") return null;
+  } catch {
+    return null;
+  }
+
+  const supabase = createClient(parsedUrl.origin, anonKey, {
     auth: { persistSession: false, autoRefreshToken: false },
     global: { headers: { Authorization: `Bearer ${token}` } },
   });
