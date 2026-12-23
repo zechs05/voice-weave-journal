@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useLayoutEffect,
   useState,
   ReactNode,
   useCallback,
@@ -112,7 +113,7 @@ const applyFontGlobally = (fontId: string, size: number) => {
   const root = document.documentElement;
   root.style.setProperty("--app-font", option.family);
   root.style.setProperty("--app-display-font", displayFamily);
-  root.style.fontSize = `${size}px`;
+  root.style.setProperty("font-size", `${size}px`);
   root.setAttribute("data-font", option.id);
 };
 
@@ -129,7 +130,7 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
   const pendingWritesRef = useRef(0);
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     applyFontGlobally(font, fontSize);
   }, [font, fontSize]);
 
