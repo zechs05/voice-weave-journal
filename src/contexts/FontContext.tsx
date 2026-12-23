@@ -242,6 +242,18 @@ export const FontProvider = ({ children }: { children: ReactNode }) => {
 
       preferenceVersionRef.current += 1;
       fontRef.current = id;
+
+      // Update the root CSS variables synchronously in the interaction handler.
+      const selectedOption = FONT_OPTIONS.find((option) => option.id === id)!;
+      const displayFamily =
+        id === "inter" || id === "system"
+          ? "'Playfair Display', 'Crimson Pro', Georgia, serif"
+          : selectedOption.family;
+      const root = document.documentElement;
+      root.style.setProperty("--app-font", selectedOption.family);
+      root.style.setProperty("--app-display-font", displayFamily);
+      root.setAttribute("data-font", selectedOption.id);
+
       setFontState(id);
       applyFontGlobally(id, fontSizeRef.current);
       persist(id, fontSizeRef.current, user?.id);
