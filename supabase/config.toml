@@ -24,5 +24,3 @@ verify_jwt = false
 [functions.analyze-soul-profile]
 verify_jwt = false
 
-[functions.generate-book-pdf]
-verify_jwt = false
