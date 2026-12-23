@@ -1,7 +1,7 @@
 import { authenticate, handleCors, methodNotAllowed, readBody, type ApiRequest, type ApiResponse } from "./_lib/http";
 import { detectLanguage, getOpenRouterConfig, readOpenRouterError } from "./_lib/openrouter";
 
-type Body = { audio?: string; languageOverride?: string; model?: string };
+type Body = { audio?: string; format?: string; languageOverride?: string; model?: string };
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (handleCors(req, res)) return;
@@ -19,13 +19,22 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (!config.apiKey) return res.status(503).json({ error: "OpenRouter is not configured. Add OPENROUTER_API_KEY in Vercel Environment Variables." });
 
     const languageOverride = body.languageOverride;
+    const allowedFormats = new Set(["webm", "m4a", "ogg", "wav", "mp3", "flac", "aac"]);
+    const audioFormat = typeof body.format === "string" && allowedFormats.has(body.format.toLowerCase())
+      ? body.format.toLowerCase()
+      : "webm";
     const selectedModel = typeof body.model === "string" && /^[a-zA-Z0-9._:/-]{1,180}$/.test(body.model) ? body.model : config.transcriptionModel;
     const response = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
       method: "POST",
-      headers: { Authorization: `Bearer ${config.apiKey}`, "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Bearer ${config.apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": process.env.APP_URL || "https://weave-journal.lovable.app",
+        "X-Title": "Voice Weave Journal",
+      },
       body: JSON.stringify({
         model: selectedModel,
-        input_audio: { data: body.audio, format: "webm" },
+        input_audio: { data: body.audio, format: audioFormat },
         ...(languageOverride && languageOverride !== "auto" ? { language: languageOverride } : {}),
       }),
     });
