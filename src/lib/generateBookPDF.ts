@@ -113,9 +113,11 @@ const buildPageHTML = (innerContent: string, fontCSS: string, fontImportUrl: str
   return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <link href="${fontImportUrl}" rel="stylesheet">
 <style>
+  :root { --print-body-font-size: ${bodyFontSize}px; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { font-size: var(--print-body-font-size) !important; }
   body { width: ${PAGE_W_PX}px; height: ${PAGE_H_PX}px; overflow: hidden; font-family: ${fontCSS}; word-spacing: 0.15em; letter-spacing: 0.01em; }
-  .pdf-entry-body { display:block; font-size:var(--entry-body-font-size, 18px) !important; line-height:1.9; color:#374151; overflow-wrap:anywhere; }
+  .pdf-entry-body, .entry-content, .journal-entry-content, .entry-body { display:block; font-size:var(--print-body-font-size) !important; line-height:1.9; color:#374151; overflow-wrap:anywhere; }
   .pdf-image-gallery { display:block; clear:both; width:100%; max-width:100%; margin:24px 0 28px; break-inside:avoid; page-break-inside:avoid; }
   .pdf-image-grid { display:grid; width:100%; align-items:stretch; justify-content:start; }
   .pdf-image-frame { position:relative; width:100%; aspect-ratio:4 / 3; overflow:hidden; border-radius:15px; border:1pt solid #d1d5db; background:#f3f4f6; break-inside:avoid; page-break-inside:avoid; }
@@ -383,7 +385,7 @@ const buildEntryPageHTML = (
       </div>
     </div>`;
 
-  return buildPageHTML(inner, fontCSS, fontImportUrl);
+  return buildPageHTML(inner, fontCSS, fontImportUrl, fs.body);
 };
 
 // ── Build single-entry page HTML ──
@@ -424,7 +426,7 @@ const buildSingleEntryHTML = (
       </div>
     </div>`;
 
-  return buildPageHTML(inner, fontCSS, fontImportUrl);
+  return buildPageHTML(inner, fontCSS, fontImportUrl, fs.body);
 };
 
 // ── Magazine layout: drop cap, two-column body ──
@@ -466,7 +468,7 @@ const buildMagazineEntryHTML = (
         ${reflectionHTML}
       </div>
     </div>`;
-  return buildPageHTML(inner, fontCSS, fontImportUrl);
+  return buildPageHTML(inner, fontCSS, fontImportUrl, fs.body);
 };
 
 // ── Photo-Forward layout: hero photo top, text below ──
@@ -515,7 +517,7 @@ const buildPhotoForwardEntryHTML = (
         </div>
       </div>
     </div>`;
-  return buildPageHTML(inner, fontCSS, fontImportUrl);
+  return buildPageHTML(inner, fontCSS, fontImportUrl, fs.body);
 };
 
 const buildEntryByLayout = (
@@ -648,8 +650,11 @@ export const generateBookHTML = (config: BookConfig, entries: JournalEntry[]): s
 <link href="${fontConfig.importUrl}" rel="stylesheet">
 <style>
   @page { size: A5; margin: 15mm 12mm 15mm 18mm; }
+  :root { --print-body-font-size: ${getFontSizePx(config.fontSize || "medium").body}px; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { font-size: var(--print-body-font-size) !important; }
   body { font-family: ${fontConfig.css}; color: #1a1a1a; }
+  .pdf-entry-body, .entry-content, .journal-entry-content, .entry-body { font-size: var(--print-body-font-size) !important; }
   .cover-page { width:100%;height:100vh;background:${coverGradient};display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-after:always;position:relative;overflow:hidden; }
   .cover-page .cover-text { color:${coverColor};text-align:center;position:relative;z-index:2; }
   .cover-page .cover-subtitle { font-size:11px;letter-spacing:0.3em;text-transform:uppercase;opacity:0.7;margin-bottom:8px; }
