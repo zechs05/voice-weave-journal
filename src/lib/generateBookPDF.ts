@@ -90,7 +90,8 @@ const CSS_PX_PER_MM = 96 / 25.4;
 const LAYOUT_REFERENCE_SCALE = 4;
 const getRenderScale = (): number => {
   const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  return typeof deviceMemory === "number" && deviceMemory <= 4 ? 2 : 3;
+  const isSmallViewport = window.matchMedia("(max-width: 768px)").matches;
+  return isSmallViewport || (typeof deviceMemory === "number" && deviceMemory <= 4) ? 2 : 3;
 };
 const PAGE_W_PX = Math.round(PAGE_W_MM * CSS_PX_PER_MM);
 const PAGE_H_PX = Math.round(PAGE_H_MM * CSS_PX_PER_MM);
@@ -598,8 +599,7 @@ export const generateAndDownloadPDF = async (
   await document.fonts.ready;
   await new Promise((r) => setTimeout(r, 500));
 
-  onProgress?.("Pre-loading images...");
-  const processedEntries = await preloadEntryImages(entries);
+  onProgress?.("Preparing images...");
 
   // Also convert avatar to base64 if present
   let processedConfig = { ...config };
@@ -613,20 +613,24 @@ export const generateAndDownloadPDF = async (
   addCanvasToPDF(pdf, coverCanvas, false);
 
   if (processedConfig.layout === "one-per-page" || processedConfig.layout === "magazine" || processedConfig.layout === "photo-forward") {
-    for (let i = 0; i < processedEntries.length; i++) {
-      onProgress?.(`Rendering entry ${i + 1} of ${processedEntries.length}...`);
-      const html = buildEntryByLayout(processedEntries[i], processedConfig, fontConfig.css, fontConfig.importUrl);
+    for (let i = 0; i < entries.length; i++) {
+      onProgress?.(`Preparing entry ${i + 1} of ${entries.length}...`);
+      const [entryWithPhotos] = await preloadEntryImages([entries[i]]);
+      onProgress?.(`Rendering entry ${i + 1} of ${entries.length}...`);
+      const html = buildEntryByLayout(entryWithPhotos, processedConfig, fontConfig.css, fontConfig.importUrl);
       const canvas = await renderHTMLToCanvas(html);
       addCanvasToPDF(pdf, canvas, true);
     }
   } else {
     const chunks: JournalEntry[][] = [];
-    for (let i = 0; i < processedEntries.length; i += ENTRIES_PER_PAGE) {
-      chunks.push(processedEntries.slice(i, i + ENTRIES_PER_PAGE));
+    for (let i = 0; i < entries.length; i += ENTRIES_PER_PAGE) {
+      chunks.push(entries.slice(i, i + ENTRIES_PER_PAGE));
     }
     for (let i = 0; i < chunks.length; i++) {
+      onProgress?.(`Preparing page ${i + 1} of ${chunks.length}...`);
+      const pageEntries = await preloadEntryImages(chunks[i]);
       onProgress?.(`Rendering page ${i + 1} of ${chunks.length}...`);
-      const html = buildEntryPageHTML(chunks[i], processedConfig, fontConfig.css, fontConfig.importUrl);
+      const html = buildEntryPageHTML(pageEntries, processedConfig, fontConfig.css, fontConfig.importUrl);
       const canvas = await renderHTMLToCanvas(html);
       addCanvasToPDF(pdf, canvas, true);
     }
