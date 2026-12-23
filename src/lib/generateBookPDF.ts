@@ -229,12 +229,12 @@ const buildImageGalleryHTML = (photoUrls: string[], photoSize: PhotoSize, isRTL:
     // Single row, larger images
     const imgW = count === 1 ? Math.min(dims.w * 2.2, PAGE_W_PX - 160) : dims.w * 1.4;
     const imgH = count === 1 ? dims.h * 2 : dims.h * 1.4;
-    gridStyle = `display:flex;justify-content:center;gap:12px;direction:${dir};`;
-    imgStyle += `width:${imgW}px;height:${imgH}px;`;
+    gridStyle = `display:flex;justify-content:flex-start;flex-wrap:wrap;gap:12px;direction:${dir};`;
+    imgStyle += `display:block;width:${imgW}px;max-width:100%;height:${imgH}px;`;
   } else {
     // 2-column masonry grid for 3-5 images
-    gridStyle = `display:grid;grid-template-columns:1fr 1fr;gap:10px;justify-items:center;direction:${dir};`;
-    imgStyle += `width:100%;height:${dims.h * 1.2}px;`;
+    gridStyle = `display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;justify-items:stretch;direction:${dir};`;
+    imgStyle += `display:block;width:100%;max-width:100%;height:${dims.h * 1.2}px;`;
   }
 
   const imagesHTML = urls.map(url =>
@@ -242,8 +242,8 @@ const buildImageGalleryHTML = (photoUrls: string[], photoSize: PhotoSize, isRTL:
   ).join("");
 
   return `
-    <div style="margin:40px auto;max-width:${PAGE_W_PX - 120}px;text-align:center;">
-      <div style="${gridStyle}">
+    <div style="width:100%;max-width:100%;margin:24px 0 28px;text-align:start;direction:${dir};">
+      <div style="width:100%;${gridStyle}align-items:center;">
         ${imagesHTML}
       </div>
     </div>`;
@@ -328,6 +328,7 @@ const buildEntryPageHTML = (
     ? `<div style="position:absolute;bottom:30px;right:36px;font-size:24px;opacity:0.06;font-family:Georgia,serif;z-index:2;">✦</div>`
     : "";
   const fs = getFontSizePx(config.fontSize || "medium");
+  const entryTypography = `--entry-title-font-size:var(--entry-title-font-size);--entry-meta-font-size:var(--entry-meta-font-size);--entry-body-font-size:var(--entry-body-font-size);`;
 
   let entriesHTML = "";
   entries.forEach((entry, idx) => {
@@ -343,11 +344,11 @@ const buildEntryPageHTML = (
     const reflectionHTML = buildSoulReflectionHTML(entry.soul_reflection || "", fs.body);
 
     entriesHTML += `
-      <div style="margin-bottom:0;${dirAttr}">
-        <div style="font-size:${fs.title}px;font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
-        <div style="font-size:${fs.meta}px;color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
+      <div style="margin-bottom:0;${dirAttr}${entryTypography}">
+        <div style="font-size:var(--entry-title-font-size);font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+        <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
         ${photoHTML}
-        <div style="font-size:${fs.body}px;line-height:2;color:#374151;">${displayContent}</div>
+        <div style="font-size:var(--entry-body-font-size);line-height:2;color:#374151;">${displayContent}</div>
         ${reflectionHTML}
       </div>`;
     if (idx < entries.length - 1) {
@@ -392,14 +393,14 @@ const buildSingleEntryHTML = (
   const reflectionHTML = buildSoulReflectionHTML(entry.soul_reflection || "", fs.body);
 
   const inner = `
-    <div style="width:100%;height:100%;background-color:white;padding:60px 48px;position:relative;overflow:hidden;${dirAttr}">
+    <div style="width:100%;height:100%;background-color:white;padding:60px 48px;position:relative;overflow:hidden;${dirAttr}${entryTypography}">
       ${bgSVG}
       ${watermarkHTML}
       <div style="position:relative;z-index:1;">
-        <div style="font-size:${fs.title}px;font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
-        <div style="font-size:${fs.meta}px;color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
+        <div style="font-size:var(--entry-title-font-size);font-weight:600;color:#0a0a0a;margin-bottom:8px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+        <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;margin-bottom:20px;font-style:italic;">${escapeHtml(date)}${moodBadge}</div>
         ${photoHTML}
-        <div style="font-size:${fs.body}px;line-height:2;color:#374151;">${displayContent}</div>
+        <div style="font-size:var(--entry-body-font-size);line-height:2;color:#374151;">${displayContent}</div>
         ${reflectionHTML}
       </div>
     </div>`;
@@ -431,15 +432,15 @@ const buildMagazineEntryHTML = (
   const reflectionHTML = buildSoulReflectionHTML(entry.soul_reflection || "", fs.body);
 
   const inner = `
-    <div style="width:100%;height:100%;background-color:white;padding:60px 56px;position:relative;overflow:hidden;${dirAttr}">
+    <div style="width:100%;height:100%;background-color:white;padding:60px 56px;position:relative;overflow:hidden;${dirAttr}${entryTypography}">
       ${bgSVG}
       ${watermarkHTML}
       <div style="position:relative;z-index:1;">
-        <div style="font-size:${fs.meta}px;color:#9ca3af;letter-spacing:0.06em;margin-bottom:6px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
-        <div style="font-size:${fs.title + 6}px;font-weight:700;color:#0a0a0a;line-height:1.1;margin-bottom:8px;font-style:italic;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+        <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;letter-spacing:0.06em;margin-bottom:6px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
+        <div style="font-size:calc(var(--entry-title-font-size) + 6px);font-weight:700;color:#0a0a0a;line-height:1.1;margin-bottom:8px;font-style:italic;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
         <div style="width:48px;height:2px;background:#0a0a0a;margin:14px 0 22px;"></div>
-        <div style="font-size:${fs.body}px;line-height:1.85;color:#374151;column-count:2;column-gap:24px;">
-          <span style="float:left;font-size:${fs.body * 3.4}px;line-height:0.85;font-weight:700;padding:6px 8px 0 0;color:#0a0a0a;">${first}</span>${rest}
+        <div style="font-size:var(--entry-body-font-size);line-height:1.85;color:#374151;column-count:2;column-gap:24px;">
+          <span style="float:left;font-size:calc(var(--entry-body-font-size) * 3.4);line-height:0.85;font-weight:700;padding:6px 8px 0 0;color:#0a0a0a;">${first}</span>${rest}
         </div>
         ${photoHTML}
         ${reflectionHTML}
@@ -479,15 +480,15 @@ const buildPhotoForwardEntryHTML = (
   const reflectionHTML = buildSoulReflectionHTML(entry.soul_reflection || "", fs.body);
 
   const inner = `
-    <div style="width:100%;height:100%;background-color:white;position:relative;overflow:hidden;${dirAttr}">
+    <div style="width:100%;height:100%;background-color:white;position:relative;overflow:hidden;${dirAttr}${entryTypography}">
       ${bgSVG}
       ${watermarkHTML}
       <div style="position:relative;z-index:1;">
         ${heroPhoto}
         <div style="padding:0 56px 60px;">
-          <div style="font-size:${fs.meta}px;color:#9ca3af;letter-spacing:0.06em;margin-bottom:8px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
-          <div style="font-size:${fs.title + 4}px;font-weight:600;color:#0a0a0a;margin-bottom:18px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
-          <div style="font-size:${fs.body}px;line-height:1.95;color:#374151;">${displayContent}</div>
+          <div style="font-size:var(--entry-meta-font-size);color:#9ca3af;letter-spacing:0.06em;margin-bottom:8px;">${escapeHtml(date)}${mood ? ` · ${escapeHtml(mood)}` : ""}</div>
+          <div style="font-size:calc(var(--entry-title-font-size) + 4px);font-weight:600;color:#0a0a0a;margin-bottom:18px;">${escapeHtml(smartTitleCase(entry.title || "Untitled Entry"))}</div>
+          <div style="font-size:var(--entry-body-font-size);line-height:1.95;color:#374151;">${displayContent}</div>
           ${extraPhotos}
           ${reflectionHTML}
         </div>
