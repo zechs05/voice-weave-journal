@@ -51,7 +51,12 @@ class UpstreamError extends Error {
 // Primary transcription uses the administrator-configured OpenRouter model.
 async function transcribeWithOpenRouter(binaryAudio: Uint8Array, languageOverride?: string): Promise<string> {
   const settings = await getOpenRouterSettings();
-  const bytes = btoa(String.fromCharCode(...binaryAudio));
+  let bytes = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < binaryAudio.length; i += chunkSize) {
+    bytes += String.fromCharCode(...binaryAudio.subarray(i, i + chunkSize));
+  }
+  bytes = btoa(bytes);
   const response = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: "Bearer " + settings.apiKey, "Content-Type": "application/json" },
@@ -132,17 +137,7 @@ serve(async (req) => {
     console.log('Received audio. Override:', languageOverride || 'auto-detect');
     const binaryAudio = processBase64Chunks(audio);
 
-    let text: string;
-    if (languageOverride === 'sw') {
-      try {
-        text = await transcribeWithOpenRouter(binaryAudio, 'sw');
-      } catch (err) {
-        console.warn('ElevenLabs Swahili failed, falling back to built-in AI:', err);
-        text = await transcribeWithOpenRouter(binaryAudio, 'sw');
-      }
-    } else {
-      text = await transcribeWithOpenRouter(binaryAudio, languageOverride);
-    }
+    const text = await transcribeWithOpenRouter(binaryAudio, languageOverride);
 
     const detected = languageOverride && languageOverride !== 'auto'
       ? languageOverride
