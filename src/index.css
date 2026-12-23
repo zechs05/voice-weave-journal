@@ -10,6 +10,11 @@ body { font-family: inherit; }
 
 @layer base {
   :root {
+    /* Font variables start with the explicit sans-serif default. FontProvider
+       replaces both values with the locally selected family during startup. */
+    --app-font: 'Inter', sans-serif;
+    --app-display-font: var(--app-font);
+
     /* Sky-Blue Glassmorphic palette */
     --background: 205 70% 88%;
     --foreground: 215 35% 15%;
