@@ -307,10 +307,7 @@ const AppRoutes = () => {
 const FontAwareRoot = ({ children }: { children: React.ReactNode }) => {
   const { font, fontSize } = useFont();
   const selectedFont = FONT_OPTIONS.find((option) => option.id === font) ?? FONT_OPTIONS[0];
-  const displayFont =
-    font === "inter" || font === "system"
-      ? "'Playfair Display', 'Crimson Pro', Georgia, serif"
-      : selectedFont.family;
+  const displayFont = selectedFont.family;
 
   return (
     <div
