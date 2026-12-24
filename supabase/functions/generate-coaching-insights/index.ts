@@ -58,7 +58,7 @@ serve(async (req) => {
     }
     const authClient = createClient(supabaseUrl, supabaseAnonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
-      global: { headers: { Authorization: authHeader } },
+      global: { headers: { Authorization: `Bearer ${bearerMatch[1]}` } },
     });
     const { data: userData, error: authErr } = await authClient.auth.getUser(bearerMatch[1]);
     if (authErr || !userData?.user) {
