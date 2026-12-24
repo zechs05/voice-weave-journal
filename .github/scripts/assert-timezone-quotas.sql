@@ -378,7 +378,7 @@ BEGIN
   -- An expired reservation cannot be used to save a new audio entry.
   INSERT INTO public.usage_reservations
     (user_id, usage_kind, period_start, timezone_name, status, expires_at)
-  VALUES (owner_user, 'audio', DATE '2026-12-21', 'UTC', 'reserved', now() - interval '1 minute')
+  VALUES (owner_user, 'audio', date_trunc('week', now() AT TIME ZONE 'UTC')::date, 'UTC', 'reserved', now() - interval '1 minute')
   RETURNING id INTO expired_id;
 
   blocked := false;
