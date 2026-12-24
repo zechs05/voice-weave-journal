@@ -21,6 +21,7 @@ interface JournalEntry {
 }
 
 serve(async (req) => {
+  let releaseReservedCoachingUsage: (() => Promise<void>) | null = null;
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -79,6 +80,12 @@ serve(async (req) => {
       });
     }
     const usageReservationId = usageReservation.reservation_id as string;
+    releaseReservedCoachingUsage = async () => {
+      const { error } = await authClient.rpc("release_usage_reservation", {
+        p_reservation_id: usageReservationId,
+      });
+      if (error) console.error("Unable to release coaching usage reservation:", error.message);
+    };
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -92,6 +99,7 @@ serve(async (req) => {
       .single();
 
     if (profileError) {
+      await releaseReservedCoachingUsage();
       console.error('Profile fetch error:', profileError);
       return new Response(
         JSON.stringify({ error: 'Failed to fetch profile' }),
@@ -123,6 +131,7 @@ serve(async (req) => {
       .limit(10);
 
     if (entriesError) {
+      await releaseReservedCoachingUsage();
       console.error('Entries fetch error:', entriesError);
       return new Response(
         JSON.stringify({ error: 'Failed to fetch entries' }),
@@ -131,7 +140,7 @@ serve(async (req) => {
     }
 
     if (!entries || entries.length === 0) {
-      await authClient.rpc("release_usage_reservation", { p_reservation_id: usageReservationId });
+      await releaseReservedCoachingUsage();
       return new Response(
         JSON.stringify({ message: 'No recent entries to analyze', insightsCount: 0 }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -273,18 +282,21 @@ Return ONLY valid JSON, no markdown or explanations.`;
       console.error('AI API error:', aiResponse.status, errorText);
       
       if (aiResponse.status === 429) {
+        await releaseReservedCoachingUsage();
         return new Response(
           JSON.stringify({ error: 'Rate limit exceeded. Please try again later.' }),
           { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
       if (aiResponse.status === 402) {
+        await releaseReservedCoachingUsage();
         return new Response(
           JSON.stringify({ error: 'AI credits depleted. Please add credits to continue.' }),
           { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
       
+      await releaseReservedCoachingUsage();
       return new Response(
         JSON.stringify({ error: 'AI analysis failed' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -295,6 +307,7 @@ Return ONLY valid JSON, no markdown or explanations.`;
     const aiContent = aiData.choices?.[0]?.message?.content;
 
     if (!aiContent) {
+      await releaseReservedCoachingUsage();
       console.error('No AI content received');
       return new Response(
         JSON.stringify({ error: 'No insights generated' }),
@@ -309,6 +322,7 @@ Return ONLY valid JSON, no markdown or explanations.`;
       const cleanedContent = aiContent.replace(/```json\n?|\n?```/g, '').trim();
       parsedInsights = JSON.parse(cleanedContent);
     } catch (parseError) {
+      await releaseReservedCoachingUsage();
       console.error('Failed to parse AI response:', aiContent);
       return new Response(
         JSON.stringify({ error: 'Failed to parse insights' }),
@@ -333,6 +347,7 @@ Return ONLY valid JSON, no markdown or explanations.`;
       .insert(insightsToInsert);
 
     if (insertError) {
+      await releaseReservedCoachingUsage();
       console.error('Insert error:', insertError);
       return new Response(
         JSON.stringify({ error: 'Failed to save insights' }),
@@ -361,6 +376,7 @@ Return ONLY valid JSON, no markdown or explanations.`;
     );
 
   } catch (error) {
+    if (releaseReservedCoachingUsage) await releaseReservedCoachingUsage();
     console.error('Error in generate-coaching-insights:', error);
     return new Response(
       JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
