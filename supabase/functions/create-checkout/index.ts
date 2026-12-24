@@ -35,21 +35,25 @@ serve(async (req) => {
     if (!user?.email) throw new Error("User not authenticated or email not available");
     logStep("User authenticated", { userId: user.id, email: user.email });
 
-    const { priceId } = await req.json();
-    if (!priceId) throw new Error("priceId is required");
-    const VALID_PRICE_IDS = new Set([
-      "price_1Uq2WpCpmDWPHxYFpkUo8u2q", // monthly
-      "price_1Uq2WqCpmDWPHxYFe29Da4np", // yearly
-    ]);
-    if (!VALID_PRICE_IDS.has(priceId)) {
+    const { lookupKey } = await req.json();
+    const plans = {
+      soul_journal_premium_monthly: { interval: "month", unitAmount: 999 },
+      soul_journal_premium_yearly: { interval: "year", unitAmount: 6999 },
+    } as const;
+    if (typeof lookupKey !== "string" || !(lookupKey in plans)) {
       return new Response(JSON.stringify({ error: "Invalid price ID" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
-    logStep("Price ID received", { priceId });
-
     const stripe = new Stripe(stripeKey, { apiVersion: "2025-08-27.basil" });
+    const plan = plans[lookupKey as keyof typeof plans];
+    const matchingPrices = await stripe.prices.list({ lookup_keys: [lookupKey], active: true, limit: 1 });
+    const selectedPrice = matchingPrices.data[0];
+    if (!selectedPrice || selectedPrice.currency !== "usd" || selectedPrice.unit_amount !== plan.unitAmount || selectedPrice.recurring?.interval !== plan.interval) {
+      throw new Error("The selected subscription price is not configured correctly for this Stripe environment");
+    }
+    logStep("Stripe price resolved", { lookupKey, priceId: selectedPrice.id });
     const customers = await stripe.customers.list({ email: user.email, limit: 1 });
     let customerId;
     if (customers.data.length > 0) {
@@ -60,7 +64,7 @@ serve(async (req) => {
     const session = await stripe.checkout.sessions.create({
       customer: customerId,
       customer_email: customerId ? undefined : user.email,
-      line_items: [{ price: priceId, quantity: 1 }],
+      line_items: [{ price: selectedPrice.id, quantity: 1 }],
       mode: "subscription",
       success_url: `${req.headers.get("origin")}/settings?checkout=success`,
       cancel_url: `${req.headers.get("origin")}/pricing?checkout=cancelled`,
