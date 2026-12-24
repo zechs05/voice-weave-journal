@@ -64,7 +64,7 @@ async function transcribeWithOpenRouter(
   const response = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: "Bearer " + settings.apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: settings.transcriptionModel, input_audio: { data: bytes, format: "webm" }, ...(languageOverride && languageOverride !== "auto" ? { language: languageOverride } : {}) }),
+    body: JSON.stringify({ model: settings.transcriptionModel, input_audio: { data: bytes, format }, ...(languageOverride && languageOverride !== "auto" ? { language: languageOverride } : {}) }),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
