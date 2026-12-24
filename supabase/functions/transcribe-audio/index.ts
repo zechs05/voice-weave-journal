@@ -198,7 +198,15 @@ serve(async (req) => {
       throw new UpstreamError("Free plan allows one audio entry per week. Upgrade to continue.", 429);
     }
 
-    const text = await transcribeWithOpenRouter(binaryAudio, format, languageOverride);
+    let text: string;
+    try {
+      text = await transcribeWithOpenRouter(binaryAudio, format, languageOverride);
+    } catch (transcriptionError) {
+      await authClient.rpc("release_usage_reservation", {
+        p_reservation_id: reservation.reservation_id,
+      });
+      throw transcriptionError;
+    }
 
     const detected = languageOverride && languageOverride !== 'auto'
       ? languageOverride
