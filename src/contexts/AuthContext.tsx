@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { validateCanonicalPath } from '@/lib/canonicalPath';
@@ -38,7 +38,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     error: { message?: string; code?: string } | null | undefined
   ) => error?.code === 'refresh_token_not_found' || error?.message?.includes('Refresh Token Not Found');
 
-  const checkAdminRole = async (userId: string) => {
+  const checkAdminRole = async (userId: string): Promise<boolean> => {
     try {
       const { data } = await supabase
         .from('user_roles')
@@ -46,9 +46,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         .eq('user_id', userId)
         .eq('role', 'admin')
         .maybeSingle();
-      setIsAdmin(!!data);
+      return !!data;
     } catch {
-      setIsAdmin(false);
+      return false;
     }
   };
 
@@ -76,8 +76,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
-  const syncAccountTimezone = async () => {
+  const syncAccountTimezone = async (expectedUserId: string) => {
     try {
+      const { data: { session: currentSession } } = await supabase.auth.getSession();
+      if (currentSession?.user.id !== expectedUserId) return;
+
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
       if (!timezone) return;
       const { error } = await supabase.rpc('set_account_timezone', {
@@ -91,65 +94,79 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const authGenerationRef = useRef(0);
+
   useEffect(() => {
+    let disposed = false;
+    let receivedAuthEvent = false;
+    let pendingTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const applySession = (nextSession: Session | null) => {
+      if (disposed) return;
+      const generation = ++authGenerationRef.current;
+
+      if (pendingTimer) {
+        clearTimeout(pendingTimer);
+        pendingTimer = null;
+      }
+
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
+      setLoading(false);
+
+      if (!nextSession?.user) {
+        setTimezoneReady(true);
+        setIsAdmin(false);
+        return;
+      }
+
+      setTimezoneReady(false);
+      const userId = nextSession.user.id;
+      pendingTimer = setTimeout(async () => {
+        const [admin] = await Promise.all([
+          checkAdminRole(userId),
+          backfillDisplayName(nextSession.user),
+          syncAccountTimezone(userId),
+        ]);
+
+        if (disposed || generation !== authGenerationRef.current) return;
+        setIsAdmin(admin);
+        setTimezoneReady(true);
+      }, 0);
+    };
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          setTimezoneReady(false);
-          setTimeout(async () => {
-            checkAdminRole(session.user.id);
-            backfillDisplayName(session.user);
-            await syncAccountTimezone();
-            setTimezoneReady(true);
-          }, 0);
-        } else {
-          setTimezoneReady(true);
-          setIsAdmin(false);
-        }
-        setLoading(false);
+      (_event, nextSession) => {
+        receivedAuthEvent = true;
+        applySession(nextSession);
       }
     );
 
-    supabase.auth.getSession()
-      .then(async ({ data: { session }, error }) => {
+    const initialGeneration = authGenerationRef.current;
+    void supabase.auth.getSession()
+      .then(({ data: { session: initialSession }, error }) => {
+        if (disposed || receivedAuthEvent || authGenerationRef.current !== initialGeneration) return;
+
         if (isMissingRefreshTokenError(error)) {
           clearStaleAuthState();
-          setSession(null);
-          setUser(null);
-          setIsAdmin(false);
-          setTimezoneReady(true);
+          applySession(null);
           return;
         }
 
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          setTimezoneReady(false);
-          checkAdminRole(session.user.id);
-          backfillDisplayName(session.user);
-          await syncAccountTimezone();
-          setTimezoneReady(true);
-        } else {
-          setTimezoneReady(true);
-          setIsAdmin(false);
-        }
+        applySession(initialSession);
       })
       .catch((error) => {
-        if (isMissingRefreshTokenError(error)) {
-          clearStaleAuthState();
-        }
-        setSession(null);
-        setUser(null);
-        setIsAdmin(false);
-        setTimezoneReady(true);
-      })
-      .finally(() => {
-        setLoading(false);
+        if (disposed || receivedAuthEvent || authGenerationRef.current !== initialGeneration) return;
+        if (isMissingRefreshTokenError(error)) clearStaleAuthState();
+        applySession(null);
       });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      disposed = true;
+      authGenerationRef.current += 1;
+      if (pendingTimer) clearTimeout(pendingTimer);
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signUp = async (
