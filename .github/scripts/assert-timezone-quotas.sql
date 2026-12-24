@@ -261,6 +261,7 @@ DECLARE
   expired_reservation uuid;
   result jsonb;
   final_status text;
+  blocked boolean;
 BEGIN
   INSERT INTO auth.users (id) VALUES (test_user)
   ON CONFLICT (id) DO NOTHING;
