@@ -44,14 +44,6 @@ const SecuritySettingsPage = () => {
     checkStatus();
   }, [user]);
 
-  const hashPin = async (pin: string): Promise<string> => {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(pin + user?.id);
-    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-  };
-
   const handleNumberPress = (num: string) => {
     if (step === "set") {
       if (newPin.length < PIN_LENGTH) {
@@ -98,13 +90,10 @@ const SecuritySettingsPage = () => {
     setIsSettingPin(true);
     
     try {
-      const pinHash = await hashPin(newPin);
-      
-      const { error } = await supabase
-        .from('profiles')
-        .update({ pin_hash: pinHash })
-        .eq('id', user.id);
-      
+      const { error } = await supabase.functions.invoke("set-pin", {
+        body: { pin: newPin },
+      });
+
       if (error) throw error;
       
       setPinEnabled(true);
@@ -132,16 +121,13 @@ const SecuritySettingsPage = () => {
     if (!user) return;
     
     try {
-      const { error } = await supabase
-        .from('profiles')
-        .update({ pin_hash: null })
-        .eq('id', user.id);
-      
+      const { error } = await supabase.functions.invoke("set-pin", {
+        body: { pin: null },
+      });
+
       if (error) throw error;
-      
+
       setPinEnabled(false);
-      // Also disable biometric if PIN is off
-      setBiometricEnabled(false);
       localStorage.removeItem(`biometric_enabled_${user.id}`);
       
       toast({
