@@ -24,9 +24,9 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: 22
           cache: npm
@@ -61,7 +61,7 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/soul_journal_test
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
       - name: Apply migrations and verify schema and storage policies
         run: bash .github/scripts/test-migrations.sh
 
@@ -71,7 +71,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
       - name: Set up Deno
         uses: denoland/setup-deno@v2
         with:
