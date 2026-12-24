@@ -24,29 +24,50 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405, headers: { ...corsHeaders, 'Content-Type': 'application/json', Allow: 'POST, OPTIONS' },
+    });
+  }
 
   try {
-    const { language = 'English' } = await req.json().catch(() => ({}));
+    const requestBody = await req.json().catch(() => ({}));
+    const requestedLanguage = typeof requestBody?.language === 'string'
+      ? requestBody.language.trim()
+      : 'English';
+    const language = /^[A-Za-z][A-Za-z -]{0,31}$/.test(requestedLanguage)
+      ? requestedLanguage
+      : 'English';
 
-    const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
-    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
-    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-    const lovableApiKey = Deno.env.get('LOVABLE_API_KEY')!;
+    const supabaseUrl = Deno.env.get('SUPABASE_URL');
+    const supabaseAnonKey = Deno.env.get('SUPABASE_ANON_KEY');
+    const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+    const lovableApiKey = Deno.env.get('LOVABLE_API_KEY');
+    if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceKey || !lovableApiKey) {
+      console.error('Coaching insights function is missing required configuration.');
+      return new Response(JSON.stringify({ error: 'Service temporarily unavailable' }), {
+        status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
 
     // Verify caller's JWT
     const authHeader = req.headers.get('Authorization');
-    if (!authHeader?.startsWith('Bearer ')) {
+    const bearerMatch = authHeader?.match(/^Bearer\\s+(\\S+)$/i);
+    if (!bearerMatch) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
-    const token = authHeader.replace('Bearer ', '');
-    const authClient = createClient(supabaseUrl, supabaseAnonKey);
-    const { data: userData, error: authErr } = await authClient.auth.getUser(token);
+    const authClient = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: userData, error: authErr } = await authClient.auth.getUser(bearerMatch[1]);
     if (authErr || !userData?.user) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
     const userId = userData.user.id;
 
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
 
     // Fetch user profile with goals, interests, and soul profile
     const { data: profile, error: profileError } = await supabase
@@ -122,7 +143,7 @@ serve(async (req) => {
     ].filter(Boolean).join('\n');
 
     const entriesContext = entries.map((e: JournalEntry) => 
-      `[${new Date(e.created_at).toLocaleDateString()}] Mood: ${e.mood || 'unknown'}\n${e.enhanced_text || ''}`
+      `[${new Date(e.created_at).toLocaleDateString()}] Mood: ${e.mood || 'unknown'}\n${(e.enhanced_text || '').slice(0, 3000)}`
     ).join('\n\n---\n\n');
 
     // Analyze mood patterns
@@ -220,6 +241,7 @@ Return ONLY valid JSON, no markdown or explanations.`;
         'Authorization': `Bearer ${lovableApiKey}`,
         'Content-Type': 'application/json',
       },
+      signal: AbortSignal.timeout(45_000),
       body: JSON.stringify({
         model: 'google/gemini-3-flash-preview',
         messages: [
