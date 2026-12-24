@@ -119,3 +119,27 @@ BEGIN
 END
 $$;
 RESET ROLE;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', false);
+SELECT set_config('request.jwt.claim.role', 'authenticated', false);
+DO $$
+BEGIN
+  BEGIN
+    UPDATE storage.objects
+    SET name = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc/moved-avatar.png'
+    WHERE bucket_id = 'avatars'
+      AND name = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/private-avatar.png';
+    RAISE EXCEPTION 'Avatar object paths must not be reassigned to another account';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+
+  BEGIN
+    INSERT INTO storage.objects (bucket_id, name)
+    VALUES ('avatars', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc/forged-upload.png');
+    RAISE EXCEPTION 'Users must not upload avatar files into another account folder';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END
+$$;
+RESET ROLE;
