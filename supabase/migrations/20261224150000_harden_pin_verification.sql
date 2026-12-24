@@ -110,3 +110,15 @@ BEFORE UPDATE OF pin_hash ON public.profiles
 FOR EACH ROW EXECUTE FUNCTION public.prevent_direct_pin_hash_update();
 
 REVOKE ALL ON FUNCTION public.prevent_direct_pin_hash_update() FROM PUBLIC, anon, authenticated;
+
+-- Stable server-only ownership mapping between Supabase users and Stripe customers.
+CREATE TABLE IF NOT EXISTS public.stripe_customer_links (
+  user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
+  stripe_customer_id text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.stripe_customer_links ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.stripe_customer_links FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.stripe_customer_links TO service_role;
