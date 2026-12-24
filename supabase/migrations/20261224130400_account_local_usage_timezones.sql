@@ -44,9 +44,11 @@ BEGIN
   IF v_user IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '28000';
   END IF;
-  IF length(v_timezone) > 100 OR NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = v_timezone
-  ) THEN
+  IF length(v_timezone) > 100
+    OR (v_timezone <> 'UTC' AND position('/' IN v_timezone) = 0)
+    OR NOT EXISTS (
+      SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = v_timezone
+    ) THEN
     RAISE EXCEPTION 'Invalid time zone' USING ERRCODE = '22023';
   END IF;
 
