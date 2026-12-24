@@ -74,6 +74,43 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_class
+    WHERE oid = 'public.profiles'::regclass AND relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'Profiles table must have RLS enabled';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'profiles'
+      AND policyname = 'Users can update their own profile'
+      AND lower(coalesce(qual, '') || ' ' || coalesce(with_check, '')) LIKE '%auth.uid%'
+  ) THEN
+    RAISE EXCEPTION 'Profile updates must remain owner-scoped';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class
+    WHERE oid = 'public.journal_entries'::regclass AND relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'Journal entries must have RLS enabled';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'journal_entries'
+      AND policyname = 'Users can view their own entries'
+      AND lower(coalesce(qual, '') || ' ' || coalesce(with_check, '')) LIKE '%auth.uid%'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM pg_policies
+    WHERE schemaname = 'public' AND tablename = 'journal_entries'
+      AND policyname = 'Users can create their own entries'
+      AND lower(coalesce(qual, '') || ' ' || coalesce(with_check, '')) LIKE '%auth.uid%'
+  ) THEN
+    RAISE EXCEPTION 'Journal entry reads and inserts must be owner-scoped';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class
     WHERE oid = 'public.stripe_customer_links'::regclass
       AND relrowsecurity
   ) THEN
