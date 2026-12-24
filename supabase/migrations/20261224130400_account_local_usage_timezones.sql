@@ -30,7 +30,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
-AS $
+AS $$
 BEGIN
   IF NEW.timezone IS DISTINCT FROM OLD.timezone
     AND current_setting('app.account_timezone_update', true) IS DISTINCT FROM OLD.id::text THEN
@@ -39,7 +39,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$$;
 
 DROP TRIGGER IF EXISTS guard_profile_timezone_update_trigger ON public.profiles;
 CREATE TRIGGER guard_profile_timezone_update_trigger
