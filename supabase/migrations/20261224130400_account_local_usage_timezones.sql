@@ -35,6 +35,11 @@ AS $$
 DECLARE
   v_user uuid := auth.uid();
   v_timezone text := btrim(coalesce(p_timezone, ''));
+  v_current_timezone text;
+  v_today date;
+  v_week date;
+  v_month date;
+  v_has_active_usage boolean;
 BEGIN
   IF v_user IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '28000';
@@ -45,13 +50,50 @@ BEGIN
     RAISE EXCEPTION 'Invalid time zone' USING ERRCODE = '22023';
   END IF;
 
+  SELECT timezone INTO v_current_timezone
+  FROM public.profiles WHERE id = v_user FOR UPDATE;
+
+  IF v_current_timezone IS NULL THEN
+    RAISE EXCEPTION 'Profile not found' USING ERRCODE = 'P0002';
+  END IF;
+
+  IF v_current_timezone <> v_timezone THEN
+    -- Do not let a time-zone change reset a quota already consumed in any
+    -- active period. The account can switch after its active periods clear.
+    v_today := (now() AT TIME ZONE v_current_timezone)::date;
+    v_week := date_trunc('week', now() AT TIME ZONE v_current_timezone)::date;
+    v_month := date_trunc('month', now() AT TIME ZONE v_current_timezone)::date;
+
+    SELECT
+      EXISTS (
+        SELECT 1 FROM public.journal_entries
+        WHERE user_id = v_user AND entry_type = 'text'
+          AND usage_timezone = v_current_timezone
+          AND usage_period_start = v_today
+      )
+      OR EXISTS (
+        SELECT 1 FROM public.usage_reservations
+        WHERE user_id = v_user AND usage_kind = 'audio'
+          AND timezone_name = v_current_timezone AND period_start = v_week
+          AND (status = 'committed' OR (status = 'reserved' AND expires_at > now()))
+      )
+      OR EXISTS (
+        SELECT 1 FROM public.usage_reservations
+        WHERE user_id = v_user AND usage_kind = 'coaching'
+          AND timezone_name = v_current_timezone AND period_start = v_month
+          AND (status = 'committed' OR (status = 'reserved' AND expires_at > now()))
+      )
+    INTO v_has_active_usage;
+
+    IF v_has_active_usage THEN
+      RAISE EXCEPTION 'Time zone changes are available after your active usage periods reset'
+        USING ERRCODE = 'P0001';
+    END IF;
+  END IF;
+
   UPDATE public.profiles
   SET timezone = v_timezone
   WHERE id = v_user;
-
-  IF NOT FOUND THEN
-    RAISE EXCEPTION 'Profile not found' USING ERRCODE = 'P0002';
-  END IF;
 
   RETURN v_timezone;
 END;
