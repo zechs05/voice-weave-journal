@@ -44,7 +44,6 @@ const RecordPage = () => {
   const [spokenLanguage, setSpokenLanguage] = useState<string>("auto");
   const [enhancedText, setEnhancedText] = useState("");
   const [entryTitle, setEntryTitle] = useState("");
-  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [captureContext, setCaptureContext] = useState(false);
   const [recentEntry, setRecentEntry] = useState<{ id: string; title: string; preview: string; date: Date; mood: Mood } | null>(null);
@@ -150,7 +149,6 @@ const RecordPage = () => {
         const recordedMimeType =
           mediaRecorder.mimeType || audioChunksRef.current[0]?.type || 'audio/webm';
         const audioBlob = new Blob(audioChunksRef.current, { type: recordedMimeType });
-        setAudioBlob(audioBlob);
         stream.getTracks().forEach(track => track.stop());
         
         // Transcribe
@@ -309,11 +307,6 @@ const RecordPage = () => {
     if (!user) return;
     setIsProcessing(true);
     try {
-      let audioPath: string | undefined;
-      if (audioBlob) {
-        audioPath = await api.uploadAudio(audioBlob, user.id);
-      }
-
       // Auto-generate title if still empty
       let finalTitle = entryTitle;
       if (!finalTitle && enhancedText) {
@@ -336,7 +329,6 @@ const RecordPage = () => {
         mood: selectedMood || "fine",
         moodScore: moodScore,
         playbackLanguage: selectedLanguage,
-        audioUrl: audioPath,
         richContent: richContent || null,
         weather: ctx.weather,
         location: ctx.location,
