@@ -21,6 +21,7 @@ interface JournalEntry {
 }
 
 serve(async (req) => {
+  let releaseReservedCoachingUsage: (() => Promise<void>) | null = null;
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -52,18 +53,43 @@ serve(async (req) => {
 
     // Verify caller's JWT
     const authHeader = req.headers.get('Authorization');
-    const bearerMatch = authHeader?.match(/^Bearer\\s+(\\S+)$/i);
+    const bearerMatch = authHeader?.match(/^Bearer\s+(\S+)$/i);
     if (!bearerMatch) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
     const authClient = createClient(supabaseUrl, supabaseAnonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: `Bearer ${bearerMatch[1]}` } },
     });
     const { data: userData, error: authErr } = await authClient.auth.getUser(bearerMatch[1]);
     if (authErr || !userData?.user) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
     const userId = userData.user.id;
+
+    const { data: usageReservation, error: usageReservationError } = await authClient.rpc("reserve_usage", { p_kind: "coaching" });
+    if (usageReservationError) {
+      console.error("Coaching usage reservation failed:", usageReservationError.message);
+      return new Response(JSON.stringify({ error: "Unable to verify coaching usage." }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (!usageReservation?.allowed || !usageReservation?.reservation_id) {
+      return new Response(JSON.stringify({ error: "Free plan allows 10 AI coaching requests per month. Upgrade to continue." }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const usageReservationId = usageReservation.reservation_id as string;
+    releaseReservedCoachingUsage = async () => {
+      try {
+        const { error } = await authClient.rpc("release_usage_reservation", {
+          p_reservation_id: usageReservationId,
+        });
+        if (error) console.error("Unable to release coaching usage reservation:", error.message);
+      } catch (releaseError) {
+        console.error("Unable to release coaching usage reservation:", releaseError);
+      }
+    };
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -77,6 +103,7 @@ serve(async (req) => {
       .single();
 
     if (profileError) {
+      await releaseReservedCoachingUsage();
       console.error('Profile fetch error:', profileError);
       return new Response(
         JSON.stringify({ error: 'Failed to fetch profile' }),
@@ -108,6 +135,7 @@ serve(async (req) => {
       .limit(10);
 
     if (entriesError) {
+      await releaseReservedCoachingUsage();
       console.error('Entries fetch error:', entriesError);
       return new Response(
         JSON.stringify({ error: 'Failed to fetch entries' }),
@@ -116,6 +144,7 @@ serve(async (req) => {
     }
 
     if (!entries || entries.length === 0) {
+      await releaseReservedCoachingUsage();
       return new Response(
         JSON.stringify({ message: 'No recent entries to analyze', insightsCount: 0 }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -257,18 +286,21 @@ Return ONLY valid JSON, no markdown or explanations.`;
       console.error('AI API error:', aiResponse.status, errorText);
       
       if (aiResponse.status === 429) {
+        await releaseReservedCoachingUsage();
         return new Response(
           JSON.stringify({ error: 'Rate limit exceeded. Please try again later.' }),
           { status: 429, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
       if (aiResponse.status === 402) {
+        await releaseReservedCoachingUsage();
         return new Response(
           JSON.stringify({ error: 'AI credits depleted. Please add credits to continue.' }),
           { status: 402, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
         );
       }
       
+      await releaseReservedCoachingUsage();
       return new Response(
         JSON.stringify({ error: 'AI analysis failed' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -279,6 +311,7 @@ Return ONLY valid JSON, no markdown or explanations.`;
     const aiContent = aiData.choices?.[0]?.message?.content;
 
     if (!aiContent) {
+      await releaseReservedCoachingUsage();
       console.error('No AI content received');
       return new Response(
         JSON.stringify({ error: 'No insights generated' }),
@@ -293,6 +326,7 @@ Return ONLY valid JSON, no markdown or explanations.`;
       const cleanedContent = aiContent.replace(/```json\n?|\n?```/g, '').trim();
       parsedInsights = JSON.parse(cleanedContent);
     } catch (parseError) {
+      await releaseReservedCoachingUsage();
       console.error('Failed to parse AI response:', aiContent);
       return new Response(
         JSON.stringify({ error: 'Failed to parse insights' }),
@@ -317,11 +351,22 @@ Return ONLY valid JSON, no markdown or explanations.`;
       .insert(insightsToInsert);
 
     if (insertError) {
+      await releaseReservedCoachingUsage();
       console.error('Insert error:', insertError);
       return new Response(
         JSON.stringify({ error: 'Failed to save insights' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    const { data: usageCommitted, error: usageCommitError } = await authClient.rpc("finalize_usage_reservation", {
+      p_reservation_id: usageReservationId,
+    });
+    if (usageCommitError || usageCommitted !== true) {
+      console.error("Coaching usage commit failed:", usageCommitError?.message);
+      return new Response(JSON.stringify({ error: "Usage confirmation failed. Refresh before retrying." }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     console.log(`Generated ${insightsToInsert.length} insights for user ${userId}`);
@@ -335,6 +380,7 @@ Return ONLY valid JSON, no markdown or explanations.`;
     );
 
   } catch (error) {
+    if (releaseReservedCoachingUsage) await releaseReservedCoachingUsage();
     console.error('Error in generate-coaching-insights:', error);
     return new Response(
       JSON.stringify({ error: error instanceof Error ? error.message : 'Unknown error' }),
