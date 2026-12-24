@@ -17,6 +17,7 @@ import OnThisDayCard from "@/components/OnThisDayCard";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { format } from "date-fns";
 import type { Mood } from "@/components/MoodSelector";
+import { getAvatarSignedUrl } from "@/lib/avatarStorage";
 
 interface Entry {
   id: string;
@@ -68,7 +69,7 @@ const HomePage = () => {
           setDisplayName(profile.display_name);
         }
         if (profile?.avatar_url) {
-          setAvatarUrl(profile.avatar_url);
+          setAvatarUrl(await getAvatarSignedUrl(profile.avatar_url));
         }
 
         // Fetch entries
