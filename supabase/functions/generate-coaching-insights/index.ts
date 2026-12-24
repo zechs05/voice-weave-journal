@@ -81,10 +81,14 @@ serve(async (req) => {
     }
     const usageReservationId = usageReservation.reservation_id as string;
     releaseReservedCoachingUsage = async () => {
-      const { error } = await authClient.rpc("release_usage_reservation", {
-        p_reservation_id: usageReservationId,
-      });
-      if (error) console.error("Unable to release coaching usage reservation:", error.message);
+      try {
+        const { error } = await authClient.rpc("release_usage_reservation", {
+          p_reservation_id: usageReservationId,
+        });
+        if (error) console.error("Unable to release coaching usage reservation:", error.message);
+      } catch (releaseError) {
+        console.error("Unable to release coaching usage reservation:", releaseError);
+      }
     };
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey, {
