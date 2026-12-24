@@ -45,7 +45,13 @@ serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: isAdmin, error: roleError } = await supabase.rpc('has_role', { _user_id: userData.user.id, _role: 'admin' });
+    const { data: adminRole, error: roleError } = await supabase
+      .from('user_roles')
+      .select('user_id')
+      .eq('user_id', userData.user.id)
+      .eq('role', 'admin')
+      .maybeSingle();
+    const isAdmin = Boolean(adminRole);
     if (roleError) {
       console.error('Batch mood update admin check failed:', roleError.message);
       return new Response(JSON.stringify({ error: 'Unable to verify administrator access' }), {
