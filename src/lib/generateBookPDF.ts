@@ -1,5 +1,4 @@
-import { jsPDF } from "jspdf";
-import html2canvas from "html2canvas";
+import type { jsPDF } from "jspdf";
 import { type CoverTemplate } from "@/components/book-builder/CoverTemplates";
 import { type BookFont, getFontConfig } from "@/components/book-builder/FontSelector";
 import { type PageBackground, type EntryLayout } from "@/components/book-builder/PageStyleSelector";
@@ -211,6 +210,7 @@ const renderHTMLToCanvas = async (html: string): Promise<HTMLCanvasElement> => {
       await new Promise((resolve) => window.setTimeout(resolve, 300));
     }
 
+    const { default: html2canvas } = await import("html2canvas");
     return await html2canvas(iframeDoc.body, {
       width: PAGE_W_PX,
       height: PAGE_H_PX,
@@ -589,6 +589,7 @@ export const generateAndDownloadPDF = async (
   onProgress?: (msg: string) => void
 ): Promise<void> => {
   const fontConfig = getFontConfig(config.font);
+  const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: [PAGE_W_MM, PAGE_H_MM] });
 
   onProgress?.("Loading font...");
