@@ -109,6 +109,16 @@ BEGIN
     RAISE EXCEPTION 'Invalid time zone was accepted';
   END IF;
 
+  blocked := false;
+  BEGIN
+    PERFORM public.set_account_timezone('EST');
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'A non-IANA timezone abbreviation was accepted';
+  END IF;
+
   PERFORM public.set_account_timezone('America/New_York');
 
   -- The first audio reservation uses the saved account zone and local Monday.
