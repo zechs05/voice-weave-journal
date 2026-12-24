@@ -24,7 +24,6 @@ interface Entry {
   title: string;
   preview: string;
   mood: Mood;
-  hasAudio: boolean;
   duration?: string;
 }
 
@@ -87,7 +86,6 @@ const HomePage = () => {
           title: entry.title || t("entry.untitled"),
           preview: entry.enhanced_text || entry.original_transcription || "",
           mood: (entry.mood as Mood) || "fine",
-          hasAudio: !!entry.audio_url,
           duration: fmtDur(entry.duration_seconds),
         }));
         
