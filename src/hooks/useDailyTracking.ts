@@ -14,16 +14,27 @@ interface DailyTracking {
   date: string;
 }
 
+const getLocalDateString = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 export const useDailyTracking = () => {
   const { user } = useAuth();
   const [tracking, setTracking] = useState<DailyTracking | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = getLocalDateString(new Date());
 
   const fetchTodayTracking = useCallback(async () => {
-    if (!user) return;
-    
+    if (!user) {
+      setTracking(null);
+      setLoading(false);
+      return;
+    }
+
     try {
       const { data, error } = await supabase
         .from('daily_tracking')
@@ -35,7 +46,7 @@ export const useDailyTracking = () => {
       if (error && error.code !== 'PGRST116') {
         console.error('Error fetching tracking:', error);
       }
-      
+
       setTracking(data || {
         sleep_hours: null,
         hydration_glasses: 0,
@@ -54,14 +65,12 @@ export const useDailyTracking = () => {
   }, [user, today]);
 
   useEffect(() => {
-    if (user) {
-      fetchTodayTracking();
-    }
-  }, [user, fetchTodayTracking]);
+    fetchTodayTracking();
+  }, [fetchTodayTracking]);
 
   const updateSleep = async (hours: number) => {
     if (!user) return;
-    
+
     try {
       const { data, error } = await supabase
         .from('daily_tracking')
@@ -90,7 +99,7 @@ export const useDailyTracking = () => {
 
   const updateHydration = async (glasses: number) => {
     if (!user) return;
-    
+
     try {
       const { data, error } = await supabase
         .from('daily_tracking')
@@ -119,7 +128,7 @@ export const useDailyTracking = () => {
 
   const updateReading = async (pages: number, goal?: number) => {
     if (!user) return;
-    
+
     try {
       const { data, error } = await supabase
         .from('daily_tracking')
@@ -148,7 +157,7 @@ export const useDailyTracking = () => {
 
   const updateRunning = async (km: number, goal?: number) => {
     if (!user) return;
-    
+
     try {
       const { data, error } = await supabase
         .from('daily_tracking')
@@ -157,7 +166,7 @@ export const useDailyTracking = () => {
           date: today,
           sleep_hours: tracking?.sleep_hours,
           hydration_glasses: tracking?.hydration_glasses || 0,
-          hydration_goal: tracking?.hydration_goal || 8,
+          hydration_goal: tracking?.hydration_goal || 5,
           reading_pages: tracking?.reading_pages || 0,
           reading_goal: tracking?.reading_goal || 15,
           running_km: km,
