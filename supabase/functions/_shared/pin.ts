@@ -17,7 +17,7 @@ function constantTimeEqual(left: Uint8Array, right: Uint8Array): boolean {
   return mismatch === 0;
 }
 
-async function derivePin(pin: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
+async function derivePin(pin: string, salt: Uint8Array<ArrayBuffer>, iterations: number): Promise<Uint8Array> {
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(pin),
