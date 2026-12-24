@@ -1,11 +1,13 @@
 DO $$
 DECLARE
   test_user uuid := 'f1111111-1111-4111-8111-111111111111';
+  second_user uuid := 'f2222222-2222-4222-8222-222222222222';
   allowed_result boolean;
   retry_seconds integer;
   blocked boolean := false;
+  attempt_no integer;
 BEGIN
-  INSERT INTO auth.users (id) VALUES (test_user)
+  INSERT INTO auth.users (id) VALUES (test_user), (second_user)
   ON CONFLICT (id) DO NOTHING;
   INSERT INTO public.profiles (id) VALUES (test_user)
   ON CONFLICT (id) DO NOTHING;
@@ -64,7 +66,6 @@ BEGIN
   IF NOT has_function_privilege('service_role', 'public.consume_pin_verification_attempt(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Service role must execute the PIN attempt RPC';
   END IF;
-END
 
   IF NOT EXISTS (
     SELECT 1 FROM pg_class
@@ -89,13 +90,10 @@ END
   INSERT INTO public.stripe_customer_links (user_id, stripe_customer_id)
   VALUES (test_user, 'cus_test_soul_journal');
 
-  INSERT INTO auth.users (id) VALUES ('f2222222-2222-4222-8222-222222222222')
-  ON CONFLICT (id) DO NOTHING;
-
   blocked := false;
   BEGIN
     INSERT INTO public.stripe_customer_links (user_id, stripe_customer_id)
-    VALUES ('f2222222-2222-4222-8222-222222222222', 'cus_test_soul_journal');
+    VALUES (second_user, 'cus_test_soul_journal');
   EXCEPTION WHEN unique_violation THEN
     blocked := true;
   END;
