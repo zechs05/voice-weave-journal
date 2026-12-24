@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, useCallback, useRef, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
+import { isCurrentSessionRequest } from '@/lib/sessionRequestGuard';
 
 // Stripe product/price mapping
 export const SUBSCRIPTION_TIERS = {
@@ -106,7 +107,7 @@ export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
 
       // A slower response from a previous account must never grant access to
       // the account currently signed in.
-      if (requestId !== requestGeneration.current || activeUserId.current !== requestedUserId) return;
+      if (!isCurrentSessionRequest(requestId, requestGeneration.current, requestedUserId, activeUserId.current)) return;
       if (error) throw error;
 
       setState({
