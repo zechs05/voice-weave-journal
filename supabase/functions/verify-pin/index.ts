@@ -30,6 +30,8 @@ function constantTimeEqual(left: Uint8Array, right: Uint8Array): boolean {
 }
 
 async function derivePinHash(pin: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
+  const saltBuffer = new ArrayBuffer(salt.byteLength);
+  new Uint8Array(saltBuffer).set(salt);
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(pin),
@@ -78,7 +80,7 @@ Deno.serve(async (req) => {
 
   const authorization = req.headers.get("Authorization");
   const match = authorization?.match(/^Bearer\s+(\S+)$/i);
-  if (!match) return json({ error: "Unauthorized" }, 401);
+  if (!authorization || !match) return json({ error: "Unauthorized" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
