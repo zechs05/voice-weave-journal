@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSubscription, FREE_LIMITS } from "@/contexts/SubscriptionContext";
@@ -24,13 +24,20 @@ export const useUsageLimits = (): UsageLimits => {
   const [audioEntriesThisWeek, setAudioEntriesThisWeek] = useState(0);
   const [coachingCallsThisMonth, setCoachingCallsThisMonth] = useState(0);
   const [loading, setLoading] = useState(true);
+  const requestIdRef = useRef(0);
 
   const fetchUsage = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+
     if (!user || isPremium) {
+      setTextEntriesToday(0);
+      setAudioEntriesThisWeek(0);
+      setCoachingCallsThisMonth(0);
       setLoading(false);
       return;
     }
 
+    setLoading(true);
     try {
       const todayStart = new Date();
       todayStart.setHours(0, 0, 0, 0);
@@ -63,13 +70,23 @@ export const useUsageLimits = (): UsageLimits => {
           .gte("created_at", monthStart.toISOString()),
       ]);
 
+      const queryError = textRes.error || audioRes.error || coachingRes.error;
+      if (queryError) throw queryError;
+
+      if (requestId !== requestIdRef.current) return;
       setTextEntriesToday(textRes.count ?? 0);
       setAudioEntriesThisWeek(audioRes.count ?? 0);
       setCoachingCallsThisMonth(coachingRes.count ?? 0);
     } catch (error) {
       console.error("Error fetching usage limits:", error);
+      if (requestId === requestIdRef.current) {
+        // Fail closed: stale counts must not grant additional free usage.
+        setTextEntriesToday(FREE_LIMITS.textEntriesPerDay);
+        setAudioEntriesThisWeek(FREE_LIMITS.audioEntriesPerWeek);
+        setCoachingCallsThisMonth(FREE_LIMITS.aiCoachingCallsPerMonth);
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) setLoading(false);
     }
   }, [user, isPremium]);
 
