@@ -49,7 +49,11 @@ class UpstreamError extends Error {
 }
 
 // Primary transcription uses the administrator-configured OpenRouter model.
-async function transcribeWithOpenRouter(binaryAudio: Uint8Array, languageOverride?: string): Promise<string> {
+async function transcribeWithOpenRouter(
+  binaryAudio: Uint8Array,
+  format: string,
+  languageOverride?: string,
+): Promise<string> {
   const settings = await getOpenRouterSettings();
   let bytes = "";
   const chunkSize = 0x8000;
@@ -60,7 +64,11 @@ async function transcribeWithOpenRouter(binaryAudio: Uint8Array, languageOverrid
   const response = await fetch("https://openrouter.ai/api/v1/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: "Bearer " + settings.apiKey, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: settings.transcriptionModel, input_audio: { data: bytes, format: "webm" }, ...(languageOverride && languageOverride !== "auto" ? { language: languageOverride } : {}) }),
+    body: JSON.stringify({
+      model: settings.transcriptionModel,
+      input_audio: { data: bytes, format },
+      ...(languageOverride && languageOverride !== "auto" ? { language: languageOverride } : {}),
+    }),
   });
   if (!response.ok) {
     const detail = await response.text().catch(() => "");
@@ -75,12 +83,13 @@ async function transcribeWithOpenRouter(binaryAudio: Uint8Array, languageOverrid
   return transcript;
 }
 // Swahili-only fallback: ElevenLabs Scribe
-async function transcribeWithElevenLabs(binaryAudio: Uint8Array): Promise<string> {
+async function transcribeWithElevenLabs(binaryAudio: Uint8Array, format: string): Promise<string> {
   const ELEVENLABS_API_KEY = Deno.env.get('ELEVENLABS_API_KEY');
   if (!ELEVENLABS_API_KEY) throw new Error('ELEVENLABS_API_KEY is not configured');
 
   const formData = new FormData();
-  formData.append('file', new Blob([binaryAudio], { type: 'audio/webm' }), 'audio.webm');
+  const mimeType = format === "wav" ? "audio/wav" : format === "mp3" ? "audio/mpeg" : "audio/webm";
+  formData.append('file', new Blob([binaryAudio], { type: mimeType }), `audio.${format}`);
   formData.append('model_id', 'scribe_v2');
   formData.append('language_code', 'swa');
   formData.append('tag_audio_events', 'false');
@@ -132,12 +141,34 @@ serve(async (req) => {
     // `languageOverride` forces a language; plain `language` (the UI language) is
     // intentionally ignored so the spoken language is preserved.
     const languageOverride: string | undefined = body?.languageOverride;
-    if (!audio) throw new UpstreamError('No audio data provided', 400);
+    const format = typeof body?.format === "string" ? body.format.toLowerCase() : "webm";
+    const supportedFormats = new Set(["wav", "webm", "ogg", "mp3", "m4a"]);
+    const maxBase64Length = 20 * 1024 * 1024;
 
-    console.log('Received audio. Override:', languageOverride || 'auto-detect');
+    if (typeof audio !== "string" || audio.length === 0) {
+      throw new UpstreamError("No audio data provided", 400);
+    }
+    if (audio.length > maxBase64Length) {
+      throw new UpstreamError("Audio file exceeds the 15 MB limit.", 413);
+    }
+    if (!supportedFormats.has(format)) {
+      throw new UpstreamError("Unsupported audio format.", 415);
+    }
+    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(audio) || audio.length % 4 !== 0) {
+      throw new UpstreamError("Audio data is not valid base64.", 400);
+    }
+    if (languageOverride !== undefined &&
+      (typeof languageOverride !== "string" || languageOverride.length > 16)) {
+      throw new UpstreamError("Invalid language override.", 400);
+    }
+
+    console.log("Received audio format:", format, "Override:", languageOverride || "auto-detect");
     const binaryAudio = processBase64Chunks(audio);
+    if (binaryAudio.length === 0 || binaryAudio.length > 15 * 1024 * 1024) {
+      throw new UpstreamError("Audio file exceeds the 15 MB limit.", 413);
+    }
 
-    const text = await transcribeWithOpenRouter(binaryAudio, languageOverride);
+    const text = await transcribeWithOpenRouter(binaryAudio, format, languageOverride);
 
     const detected = languageOverride && languageOverride !== 'auto'
       ? languageOverride
