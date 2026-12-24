@@ -13,9 +13,9 @@ BEGIN
     SELECT 1 FROM pg_policies
     WHERE schemaname = 'storage'
       AND tablename = 'objects'
-      AND policyname = 'Anyone can view avatars'
+      AND policyname IN ('Anyone can view avatars', 'Avatar files are viewable by path')
   ) THEN
-    RAISE EXCEPTION 'Public avatar read policy must be removed';
+    RAISE EXCEPTION 'Legacy broad avatar read policies must be removed';
   END IF;
 
   SELECT lower(coalesce(qual, '') || ' ' || coalesce(with_check, ''))
