@@ -40,8 +40,8 @@ serve(async (req) => {
       soul_journal_premium_monthly: { interval: "month", unitAmount: 999 },
       soul_journal_premium_yearly: { interval: "year", unitAmount: 6999 },
     } as const;
-    if (typeof lookupKey !== "string" || !Object.hasOwn(plans, lookupKey)) {
-      return new Response(JSON.stringify({ error: "Invalid price ID" }), {
+    if (typeof lookupKey !== "string" || !Object.prototype.hasOwnProperty.call(plans, lookupKey)) {
+      return new Response(JSON.stringify({ error: "Invalid subscription plan" }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
