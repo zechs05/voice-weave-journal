@@ -9,9 +9,9 @@ export default defineTool({
     "List the signed-in user's journal entries, most recent first. Optionally filter by mood or a date range.",
   inputSchema: {
     limit: z.number().int().min(1).max(50).optional().describe("Maximum entries to return (default 10)."),
-    mood: z.string().optional().describe("Filter by mood, e.g. happy, good, fine, sad, unhappy."),
-    since: z.string().optional().describe("ISO date/time; only entries created after this."),
-    until: z.string().optional().describe("ISO date/time; only entries created before this."),
+    mood: z.enum(["happy", "good", "fine", "sad", "unhappy"]).optional().describe("Filter by mood, e.g. happy, good, fine, sad, unhappy."),
+    since: z.string().datetime().optional().describe("ISO date/time; only entries created after this."),
+    until: z.string().datetime().optional().describe("ISO date/time; only entries created before this."),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ limit, mood, since, until }, ctx) => {
