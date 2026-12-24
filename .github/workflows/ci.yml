@@ -1,4 +1,4 @@
-name: CI
+name: Soul Journal CI
 
 on:
   push:
