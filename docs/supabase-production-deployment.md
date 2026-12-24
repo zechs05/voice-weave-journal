@@ -27,9 +27,11 @@ Before deploying, verify the production Supabase project already has the secrets
 
 - `APP_URL`: required by checkout and customer portal functions. It must be the canonical HTTPS production URL.
 - `STRIPE_SECRET_KEY`: required by subscription and checkout functions.
-- `LOVABLE_API_KEY`: required by AI functions that call Lovable AI.
-- `ELEVENLABS_API_KEY`: required by voice and transcription functionality.
-- `AI_SETTINGS_ENCRYPTION_KEY`: required to decrypt stored AI provider settings.
+- `LOVABLE_API_KEY`: required by coaching, reflection and mood-update AI functions.
+- `OPENAI_API_KEY`: required by profile analysis and text translation functions.
+- `ELEVENLABS_API_KEY`: required by transcription and voice generation.
+- `CARTESIA_API_KEY`: required by the alternate voice-generation provider.
+- `AI_SETTINGS_ENCRYPTION_KEY`: required by the shared OpenRouter settings helper to decrypt stored provider settings.
 
 Check the current source before adding or rotating any secret. Keep existing production values. The workflow does not create, print, or overwrite Supabase Function secrets.
 
