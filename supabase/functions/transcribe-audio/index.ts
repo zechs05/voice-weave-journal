@@ -177,6 +177,27 @@ serve(async (req) => {
       throw new UpstreamError("Audio file exceeds the 15 MB limit.", 413);
     }
 
+    const authHeader = req.headers.get("Authorization");
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    if (!authHeader || !supabaseUrl || !supabaseAnonKey) {
+      throw new UpstreamError("Usage service is temporarily unavailable.", 503);
+    }
+    const authClient = createClient(supabaseUrl, supabaseAnonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: authHeader } },
+    });
+    const { data: reservation, error: reservationError } = await authClient.rpc("reserve_usage", {
+      p_kind: "audio",
+    });
+    if (reservationError) {
+      console.error("Audio usage reservation failed:", reservationError.message);
+      throw new UpstreamError("Unable to verify your audio usage. Please try again.", 503);
+    }
+    if (!reservation?.allowed || !reservation?.reservation_id) {
+      throw new UpstreamError("Free plan allows one audio entry per week. Upgrade to continue.", 429);
+    }
+
     const text = await transcribeWithOpenRouter(binaryAudio, format, languageOverride);
 
     const detected = languageOverride && languageOverride !== 'auto'
@@ -184,7 +205,7 @@ serve(async (req) => {
       : detectLanguage(text);
 
     return new Response(
-      JSON.stringify({ text, language: detected }),
+      JSON.stringify({ text, language: detected, reservationId: reservation.reservation_id }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
 
