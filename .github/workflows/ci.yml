@@ -81,3 +81,8 @@ jobs:
           supabase/functions/transcribe-audio/index.ts
           supabase/functions/enhance-text/index.ts
           supabase/functions/translate-text/index.ts
+          supabase/functions/admin-users/index.ts
+          supabase/functions/generate-voice/index.ts
+          supabase/functions/generate-soul-reflection/index.ts
+          supabase/functions/analyze-soul-profile/index.ts
+          supabase/functions/batch-mood-update/index.ts
