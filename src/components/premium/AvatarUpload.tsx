@@ -50,7 +50,13 @@ const AvatarUpload = ({ userId, currentAvatarUrl, displayName, onAvatarChange }:
     const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
+    const allowedTypes: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/avif": "avif",
+    };
+    if (!allowedTypes[file.type]) {
       toast({
         title: "Invalid file type",
         description: "Please select an image file.",
@@ -73,8 +79,8 @@ const AvatarUpload = ({ userId, currentAvatarUrl, displayName, onAvatarChange }:
     setUploading(true);
 
     try {
-      const fileExt = file.name.split(".").pop()?.toLowerCase() || "jpg";
-      const fileName = `${userId}/${Date.now()}.${fileExt}`;
+      const fileExt = allowedTypes[file.type];
+      const fileName = `${userId}/${crypto.randomUUID()}.${fileExt}`;
 
       const { error: uploadError } = await supabase.storage
         .from(AVATAR_BUCKET)
@@ -86,11 +92,8 @@ const AvatarUpload = ({ userId, currentAvatarUrl, displayName, onAvatarChange }:
 
       if (uploadError) throw uploadError;
 
-      const { data: signedData, error: signedUrlError } = await supabase.storage
-        .from(AVATAR_BUCKET)
-        .createSignedUrl(fileName, SIGNED_URL_TTL_SECONDS);
-
-      if (signedUrlError) throw signedUrlError;
+      const signedUrl = await getAvatarSignedUrl(fileName);
+      if (!signedUrl) throw new Error("Unable to create a private avatar URL.");
 
       const { error: updateError } = await supabase
         .from("profiles")
@@ -99,7 +102,7 @@ const AvatarUpload = ({ userId, currentAvatarUrl, displayName, onAvatarChange }:
 
       if (updateError) throw updateError;
 
-      setAvatarUrl(signedData.signedUrl);
+      setAvatarUrl(signedUrl);
       onAvatarChange(fileName);
 
       toast({
@@ -149,7 +152,7 @@ const AvatarUpload = ({ userId, currentAvatarUrl, displayName, onAvatarChange }:
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/avif"
         className="hidden"
         onChange={handleFileSelect}
       />
