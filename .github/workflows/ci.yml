@@ -89,3 +89,4 @@ jobs:
           supabase/functions/check-subscription/index.ts
           supabase/functions/create-checkout/index.ts
           supabase/functions/customer-portal/index.ts
+          supabase/functions/verify-pin/index.ts
