@@ -189,7 +189,9 @@ serve(async (req) => {
     }
 
     const { encode: base64Encode } = await import("https://deno.land/std@0.168.0/encoding/base64.ts");
-    const base64Audio = base64Encode(audioBytes);
+    const base64Buffer = new ArrayBuffer(audioBytes.byteLength);
+    new Uint8Array(base64Buffer).set(audioBytes);
+    const base64Audio = base64Encode(base64Buffer);
 
     return new Response(
       JSON.stringify({ audioContent: base64Audio }),
