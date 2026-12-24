@@ -65,4 +65,39 @@ BEGIN
     RAISE EXCEPTION 'Service role must execute the PIN attempt RPC';
   END IF;
 END
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class
+    WHERE oid = 'public.stripe_customer_links'::regclass
+      AND relrowsecurity
+  ) THEN
+    RAISE EXCEPTION 'Stripe customer mapping table must have RLS enabled';
+  END IF;
+
+  IF has_table_privilege('authenticated', 'public.stripe_customer_links', 'SELECT')
+    OR has_table_privilege('authenticated', 'public.stripe_customer_links', 'INSERT')
+    OR has_table_privilege('anon', 'public.stripe_customer_links', 'SELECT') THEN
+    RAISE EXCEPTION 'Client roles must not access Stripe customer mappings';
+  END IF;
+
+  IF NOT has_table_privilege('service_role', 'public.stripe_customer_links', 'SELECT')
+    OR NOT has_table_privilege('service_role', 'public.stripe_customer_links', 'INSERT')
+    OR NOT has_table_privilege('service_role', 'public.stripe_customer_links', 'UPDATE') THEN
+    RAISE EXCEPTION 'Service role is missing Stripe customer mapping privileges';
+  END IF;
+
+  INSERT INTO public.stripe_customer_links (user_id, stripe_customer_id)
+  VALUES (test_user, 'cus_test_soul_journal');
+
+  blocked := false;
+  BEGIN
+    INSERT INTO public.stripe_customer_links (user_id, stripe_customer_id)
+    VALUES ('f2222222-2222-4222-8222-222222222222', 'cus_test_soul_journal');
+  EXCEPTION WHEN unique_violation THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'A Stripe customer was linked to more than one Supabase account';
+  END IF;
+END
 $$;
