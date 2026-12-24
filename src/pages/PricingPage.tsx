@@ -57,7 +57,7 @@ const PricingPage = () => {
     "Unlimited text & audio entries",
     "Full AI transcription & refinement",
     "Unlimited AI coaching & analysis",
-    "Original voice recording & playback",
+    "Voice recording & transcription",
     "AI text-to-speech playback",
     "Full insights dashboard & trends",
     "Book/PDF export",
