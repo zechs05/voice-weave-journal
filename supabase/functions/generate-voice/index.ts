@@ -148,18 +148,13 @@ serve(async (req) => {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-    if (language !== undefined && !['en', 'fr'].includes(language)) {
+    if (language !== undefined && (typeof language !== 'string' || !/^(en|fr)(-[a-z0-9]+)*$/i.test(language))) {
       return new Response(JSON.stringify({ error: 'Unsupported language' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
     if (gender !== undefined && !['male', 'female'].includes(gender)) {
       return new Response(JSON.stringify({ error: 'Unsupported voice preference' }), {
-        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-    if (textType !== undefined && !['entry', 'reflection'].includes(textType)) {
-      return new Response(JSON.stringify({ error: 'Unsupported audio type' }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
