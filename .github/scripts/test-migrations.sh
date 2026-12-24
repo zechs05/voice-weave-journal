@@ -21,6 +21,9 @@ done
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-migration-state.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-avatar-storage.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-timezone-quotas.sql
+psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/prepare-audio-backfill-test.sql
+psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file supabase/migrations/20261224130200_backfill_existing_usage_history.sql
+psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-audio-backfill-test.sql
 bash .github/scripts/test-concurrent-usage-reservations.sh
 
-echo "PASS: all ${#migrations[@]} migration files applied and schema, timezone, and concurrency assertions passed."
+echo "PASS: all ${#migrations[@]} migration files applied and schema, timezone, historical backfill, and concurrency assertions passed."
