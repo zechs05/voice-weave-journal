@@ -1,6 +1,5 @@
 import { motion } from "framer-motion";
-import { Play, Pause, Image, MoreHorizontal } from "lucide-react";
-import { useState } from "react";
+import { Image, MoreHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Mood } from "./MoodSelector";
 
@@ -10,7 +9,6 @@ interface JournalEntryProps {
   title: string;
   preview: string;
   mood: Mood;
-  hasAudio: boolean;
   hasImage?: boolean;
   imageUrl?: string;
   onClick?: () => void;
@@ -37,12 +35,10 @@ const JournalEntry = ({
   title,
   preview,
   mood,
-  hasAudio,
   hasImage,
   imageUrl,
   onClick,
 }: JournalEntryProps) => {
-  const [isPlaying, setIsPlaying] = useState(false);
 
   const formatDate = (date: Date) => {
     const today = new Date();
@@ -110,24 +106,7 @@ const JournalEntry = ({
 
           {/* Footer */}
           <div className="flex items-center gap-2 mt-3">
-            {hasAudio && (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="h-7 px-2 gap-1"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsPlaying(!isPlaying);
-                }}
-              >
-                {isPlaying ? (
-                  <Pause className="w-3 h-3" />
-                ) : (
-                  <Play className="w-3 h-3" />
-                )}
-                <span className="text-xs">Listen</span>
-              </Button>
-            )}
+
             {hasImage && (
               <div className="flex items-center gap-1 text-xs text-muted-foreground">
                 <Image className="w-3 h-3" />
