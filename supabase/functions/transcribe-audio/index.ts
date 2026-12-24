@@ -165,7 +165,7 @@ serve(async (req) => {
     const audio = body.audio;
     // `languageOverride` forces a language; plain `language` (the UI language) is
     // intentionally ignored so the spoken language is preserved.
-    const languageOverride: string | undefined = body?.languageOverride;
+    const languageOverride = body.languageOverride;
     const format = typeof body?.format === "string" ? body.format.toLowerCase() : "webm";
     const supportedFormats = new Set(["wav", "webm", "ogg", "mp3", "m4a"]);
     const maxBase64Length = 20 * 1024 * 1024;
