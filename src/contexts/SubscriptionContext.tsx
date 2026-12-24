@@ -40,6 +40,7 @@ export const PREMIUM_ENTITLEMENTS = {
 } as const;
 
 interface SubscriptionState {
+  userId: string | null;
   subscribed: boolean;
   planType: string | null;
   subscriptionEnd: string | null;
@@ -47,7 +48,7 @@ interface SubscriptionState {
   loading: boolean;
 }
 
-interface SubscriptionContextType extends SubscriptionState {
+interface SubscriptionContextType extends Omit<SubscriptionState, "userId"> {
   checkSubscription: () => Promise<void>;
   isPremium: boolean;
   limits: typeof FREE_LIMITS | typeof PREMIUM_ENTITLEMENTS;
@@ -59,6 +60,7 @@ const SubscriptionContext = createContext<SubscriptionContextType | undefined>(u
 export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
   const { user, session } = useAuth();
   const [state, setState] = useState<SubscriptionState>({
+    userId: null,
     subscribed: false,
     planType: null,
     subscriptionEnd: null,
@@ -67,10 +69,20 @@ export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
   });
 
   const checkSubscription = useCallback(async () => {
-    if (!session?.access_token) {
-      setState(prev => ({ ...prev, subscribed: false, loading: false }));
+    const checkingUserId = user?.id ?? null;
+    if (!session?.access_token || !checkingUserId) {
+      setState({
+        userId: null,
+        subscribed: false,
+        planType: null,
+        subscriptionEnd: null,
+        isManualGrant: false,
+        loading: false,
+      });
       return;
     }
+
+    setState(prev => ({ ...prev, loading: true }));
 
     try {
       const { data, error } = await supabase.functions.invoke('check-subscription', {
@@ -80,7 +92,8 @@ export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
       if (error) throw error;
 
       setState({
-        subscribed: data?.subscribed || false,
+        userId: checkingUserId,
+        subscribed: data?.subscribed === true,
         planType: data?.plan_type || null,
         subscriptionEnd: data?.subscription_end || null,
         isManualGrant: data?.is_manual_grant || false,
@@ -88,16 +101,23 @@ export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
       });
     } catch (e) {
       console.error('Failed to check subscription:', e);
-      setState(prev => ({ ...prev, loading: false }));
+      setState({
+        userId: checkingUserId,
+        subscribed: false,
+        planType: null,
+        subscriptionEnd: null,
+        isManualGrant: false,
+        loading: false,
+      });
     }
-  }, [session?.access_token]);
+  }, [session?.access_token, user?.id]);
 
   // Check on mount and auth change
   useEffect(() => {
     if (user) {
       checkSubscription();
     } else {
-      setState({ subscribed: false, planType: null, subscriptionEnd: null, isManualGrant: false, loading: false });
+      setState({ userId: null, subscribed: false, planType: null, subscriptionEnd: null, isManualGrant: false, loading: false });
     }
   }, [user, checkSubscription]);
 
@@ -108,7 +128,7 @@ export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
     return () => clearInterval(interval);
   }, [user, checkSubscription]);
 
-  const isPremium = state.subscribed;
+  const isPremium = !!user && state.userId === user.id && state.subscribed;
   const limits = isPremium ? PREMIUM_ENTITLEMENTS : FREE_LIMITS;
 
   const canUseFeature = (feature: keyof typeof FREE_LIMITS): boolean => {
