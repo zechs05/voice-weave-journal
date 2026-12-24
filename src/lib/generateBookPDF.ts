@@ -602,7 +602,7 @@ export const generateAndDownloadPDF = async (
   onProgress?.("Preparing images...");
 
   // Also convert avatar to base64 if present
-  let processedConfig = { ...config };
+  const processedConfig = { ...config };
   if (config.showAvatar && config.avatarUrl) {
     processedConfig.avatarUrl = await imageToBase64(config.avatarUrl);
   }
