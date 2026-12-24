@@ -89,6 +89,9 @@ END
   INSERT INTO public.stripe_customer_links (user_id, stripe_customer_id)
   VALUES (test_user, 'cus_test_soul_journal');
 
+  INSERT INTO auth.users (id) VALUES ('f2222222-2222-4222-8222-222222222222')
+  ON CONFLICT (id) DO NOTHING;
+
   blocked := false;
   BEGIN
     INSERT INTO public.stripe_customer_links (user_id, stripe_customer_id)
