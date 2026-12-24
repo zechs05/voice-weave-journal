@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { getAvatarSignedUrl } from "@/lib/avatarStorage";
 import { useSubscription } from "@/contexts/SubscriptionContext";
 import UpgradePrompt from "@/components/premium/UpgradePrompt";
 import { useToast } from "@/hooks/use-toast";
@@ -94,7 +95,7 @@ const BookBuilderPage = () => {
     (async () => {
       const { data } = await supabase.from("profiles").select("display_name, avatar_url").eq("id", user.id).single();
       if (data?.display_name) setUserName(data.display_name);
-      if (data?.avatar_url) setAvatarUrl(data.avatar_url);
+      if (data?.avatar_url) setAvatarUrl(await getAvatarSignedUrl(data.avatar_url));
     })();
   }, [user]);
 
