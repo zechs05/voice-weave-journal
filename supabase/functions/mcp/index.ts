@@ -59,7 +59,7 @@ function supabaseForUser(ctx) {
 }
 
 // src/lib/mcp/tools/list-entries.ts
-var list_entries_default = defineTool({
+const list_entries_default = defineTool({
   name: "list_entries",
   title: "List journal entries",
   description: "List the signed-in user's journal entries, most recent first. Optionally filter by mood or a date range.",
@@ -100,7 +100,7 @@ var list_entries_default = defineTool({
 // src/lib/mcp/tools/get-entry.ts
 import { defineTool as defineTool2 } from "npm:@lovable.dev/mcp-js@0.26.2";
 import { z as z2 } from "npm:zod@^3.25.76";
-var get_entry_default = defineTool2({
+const get_entry_default = defineTool2({
   name: "get_entry",
   title: "Get journal entry",
   description: "Fetch one full journal entry belonging to the signed-in user, including its soul reflection.",
@@ -126,7 +126,7 @@ var get_entry_default = defineTool2({
 // src/lib/mcp/tools/create-entry.ts
 import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.26.2";
 import { z as z3 } from "npm:zod@^3.25.76";
-var create_entry_default = defineTool3({
+const create_entry_default = defineTool3({
   name: "create_entry",
   title: "Create journal entry",
   description: "Create a new text journal entry for the signed-in user.",
@@ -161,7 +161,7 @@ var create_entry_default = defineTool3({
 // src/lib/mcp/tools/search-entries.ts
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.26.2";
 import { z as z4 } from "npm:zod@^3.25.76";
-var search_entries_default = defineTool4({
+const search_entries_default = defineTool4({
   name: "search_entries",
   title: "Search journal entries",
   description: "Full-text style search over the signed-in user's journal entry titles and text.",
@@ -198,7 +198,7 @@ var search_entries_default = defineTool4({
 // src/lib/mcp/tools/mood-summary.ts
 import { defineTool as defineTool5 } from "npm:@lovable.dev/mcp-js@0.26.2";
 import { z as z5 } from "npm:zod@^3.25.76";
-var mood_summary_default = defineTool5({
+const mood_summary_default = defineTool5({
   name: "mood_summary",
   title: "Mood summary",
   description: "Summarize the signed-in user's mood distribution and entry count over a recent window of days.",
@@ -240,8 +240,8 @@ var mood_summary_default = defineTool5({
 });
 
 // src/lib/mcp/index.ts
-var projectRef = "hxspzfdfyiuouneslkyq";
-var mcp_default = defineMcp({
+const projectRef = "hxspzfdfyiuouneslkyq";
+const mcp_default = defineMcp({
   name: "soul-journal",
   title: "Soul Journal",
   version: "0.1.0",
