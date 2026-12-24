@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
+import { resolveStripeCustomer } from "../_shared/stripe-customer.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,12 +25,16 @@ serve(async (req) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
-  if (!supabaseUrl || !supabaseAnonKey) {
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) {
     return new Response(JSON.stringify({ error: "Service temporarily unavailable" }), {
       status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
   const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
@@ -79,7 +84,7 @@ serve(async (req) => {
         });
       }
     }
-    logStep("User authenticated", { userId: user.id, email: user.email });
+    logStep("User authenticated", { userId: user.id });
 
     const { lookupKey } = await req.json();
     const plans = {
@@ -100,16 +105,12 @@ serve(async (req) => {
       throw new Error("The selected subscription price is not configured correctly for this Stripe environment");
     }
     logStep("Stripe price resolved", { lookupKey, priceId: selectedPrice.id });
-    const customers = await stripe.customers.list({ email: user.email, limit: 1 });
-    let customerId;
-    if (customers.data.length > 0) {
-      customerId = customers.data[0].id;
-    }
-    logStep("Customer lookup", { customerId: customerId || "new" });
+    const customer = await resolveStripeCustomer(stripe, adminClient, user, true);
+    if (!customer) throw new Error("Unable to establish a billing customer for this account");
+    logStep("Customer linked", { customerId: customer.id });
 
     const session = await stripe.checkout.sessions.create({
-      customer: customerId,
-      customer_email: customerId ? undefined : user.email,
+      customer: customer.id,
       line_items: [{ price: selectedPrice.id, quantity: 1 }],
       mode: "subscription",
       success_url: `${appOrigin}/settings?checkout=success`,
