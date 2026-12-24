@@ -5,19 +5,19 @@ import { useAuth } from '@/contexts/AuthContext';
 // Stripe product/price mapping
 export const SUBSCRIPTION_TIERS = {
   monthly: {
-    price_id: "price_1T8kWjCkL5ed5EgT3vQutx72",
-    product_id: "prod_U6yTqYIPK14mFM",
-    price: 5.99,
+    price_id: "price_1Uq2WpCpmDWPHxYFpkUo8u2q",
+    product_id: "prod_Vrm40f5jWwvA2H",
+    price: 9.99,
     interval: "month" as const,
     label: "Monthly",
   },
   yearly: {
-    price_id: "price_1T8kXACkL5ed5EgTzKtnTnEz",
-    product_id: "prod_U6yUoD1t35lQkz",
-    price: 49.99,
+    price_id: "price_1Uq2WqCpmDWPHxYFe29Da4np",
+    product_id: "prod_Vrm40f5jWwvA2H",
+    price: 69.99,
     interval: "year" as const,
     label: "Yearly",
-    effectiveMonthly: 4.17,
+    effectiveMonthly: 5.83,
   },
 } as const;
 
