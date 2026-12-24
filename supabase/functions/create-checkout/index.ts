@@ -38,8 +38,8 @@ serve(async (req) => {
     const { priceId } = await req.json();
     if (!priceId) throw new Error("priceId is required");
     const VALID_PRICE_IDS = new Set([
-      "price_1T8kWjCkL5ed5EgT3vQutx72", // monthly
-      "price_1T8kXACkL5ed5EgTzKtnTnEz", // yearly
+      "price_1Uq2WpCpmDWPHxYFpkUo8u2q", // monthly
+      "price_1Uq2WqCpmDWPHxYFe29Da4np", // yearly
     ]);
     if (!VALID_PRICE_IDS.has(priceId)) {
       return new Response(JSON.stringify({ error: "Invalid price ID" }), {
