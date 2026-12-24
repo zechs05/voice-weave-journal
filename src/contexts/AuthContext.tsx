@@ -74,6 +74,21 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  const syncAccountTimezone = async () => {
+    try {
+      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (!timezone) return;
+      const { error } = await supabase.rpc('set_account_timezone', {
+        p_timezone: timezone,
+      });
+      if (error) {
+        console.warn('Unable to sync account time zone:', error.message);
+      }
+    } catch (error) {
+      console.warn('Unable to detect or sync account time zone:', error);
+    }
+  };
+
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
@@ -84,6 +99,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setTimeout(() => {
             checkAdminRole(session.user.id);
             backfillDisplayName(session.user);
+          syncAccountTimezone();
+            syncAccountTimezone();
           }, 0);
         } else {
           setIsAdmin(false);
