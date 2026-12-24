@@ -1,7 +1,14 @@
 -- Preserve the existing audio classification and avoid granting a fresh weekly quota.
 UPDATE public.journal_entries
 SET entry_type = 'audio'
-WHERE audio_url IS NOT NULL AND entry_type = 'text';
+WHERE entry_type = 'text'
+  AND (
+    COALESCE(duration_seconds, 0) > 0
+    OR (
+      NULLIF(btrim(audio_url), '') IS NOT NULL
+      AND audio_url !~ '(^|/)voice-cache/'
+    )
+  );
 
 INSERT INTO public.usage_reservations
   (user_id, usage_kind, period_start, status, expires_at, committed_at, created_at)
@@ -14,7 +21,13 @@ SELECT
   je.created_at,
   je.created_at
 FROM public.journal_entries je
-WHERE je.audio_url IS NOT NULL
+WHERE (
+    COALESCE(je.duration_seconds, 0) > 0
+    OR (
+      NULLIF(btrim(je.audio_url), '') IS NOT NULL
+      AND je.audio_url !~ '(^|/)voice-cache/'
+    )
+  )
   AND NOT EXISTS (
     SELECT 1 FROM public.usage_reservations ur
     WHERE ur.user_id = je.user_id
@@ -43,4 +56,10 @@ SELECT
   gr.latest_created_at,
   gr.refresh_minute
 FROM grouped_refreshes gr
-ON CONFLICT DO NOTHING;
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM public.usage_reservations ur
+  WHERE ur.user_id = gr.user_id
+    AND ur.usage_kind = 'coaching'
+    AND ur.created_at = gr.refresh_minute
+);
