@@ -24,6 +24,28 @@ ALTER TABLE public.journal_entries
 CREATE INDEX IF NOT EXISTS journal_entries_user_usage_period_idx
   ON public.journal_entries (user_id, entry_type, usage_timezone, usage_period_start);
 
+-- Prevent profile updates from bypassing the validated time-zone RPC.
+CREATE OR REPLACE FUNCTION public.guard_profile_timezone_update()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $
+BEGIN
+  IF NEW.timezone IS DISTINCT FROM OLD.timezone
+    AND current_setting('app.account_timezone_update', true) IS DISTINCT FROM OLD.id::text THEN
+    RAISE EXCEPTION 'Use the validated account time-zone operation'
+      USING ERRCODE = 'P0001';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS guard_profile_timezone_update_trigger ON public.profiles;
+CREATE TRIGGER guard_profile_timezone_update_trigger
+  BEFORE UPDATE OF timezone ON public.profiles
+  FOR EACH ROW EXECUTE FUNCTION public.guard_profile_timezone_update();
+
 -- The browser supplies an IANA name, but the database validates it against
 -- PostgreSQL's installed time-zone database before storing it.
 CREATE OR REPLACE FUNCTION public.set_account_timezone(p_timezone text)
@@ -98,9 +120,11 @@ BEGIN
     END IF;
   END IF;
 
+  PERFORM set_config('app.account_timezone_update', v_user::text, true);
   UPDATE public.profiles
   SET timezone = v_timezone
   WHERE id = v_user;
+  PERFORM set_config('app.account_timezone_update', '', true);
 
   RETURN v_timezone;
 END;
