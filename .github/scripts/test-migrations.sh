@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+: "${DATABASE_URL:?DATABASE_URL must point to the isolated test database}"
+
+psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/prepare-test-db.sql
+
+mapfile -t migrations < <(find supabase/migrations -maxdepth 1 -type f -name '*.sql' -print | sort)
+if (( ${#migrations[@]} == 0 )); then
+  echo "No migration files found." >&2
+  exit 1
+fi
+
+echo "Applying ${#migrations[@]} migrations to the isolated PostgreSQL database."
+for migration in "${migrations[@]}"; do
+  echo "::group::Applying $migration"
+  psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file "$migration"
+  echo "::endgroup::"
+done
+
+psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-migration-state.sql
+
+echo "PASS: all ${#migrations[@]} migration files applied and schema assertions passed."

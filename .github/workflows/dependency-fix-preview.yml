@@ -1,0 +1,37 @@
+name: Dependency Fix Preview
+
+on:
+  push:
+    branches:
+      - chore/isolated-postgres-migration-tests
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Apply non-breaking npm audit fixes
+        run: npm audit fix || true
+      - name: Capture updated manifests and audit report
+        run: |
+          mkdir -p dependency-fix-preview
+          cp package.json package-lock.json dependency-fix-preview/
+          npm audit --omit=dev --json > dependency-fix-preview/audit-after.json || true
+      - name: Upload dependency fix preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-fix-preview
+          path: dependency-fix-preview/
+          retention-days: 2
