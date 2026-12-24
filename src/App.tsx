@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -6,31 +6,31 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
-import AuthPage from "@/pages/AuthPage";
-import HomePage from "@/pages/HomePage";
-import RecordPage from "@/pages/RecordPage";
-import InsightsPage from "@/pages/InsightsPage";
-import SettingsPage from "@/pages/SettingsPage";
-import CalendarPage from "@/pages/CalendarPage";
-import EntryDetailPage from "@/pages/EntryDetailPage";
-import SecuritySettingsPage from "@/pages/SecuritySettingsPage";
-import ProfileSettingsPage from "@/pages/ProfileSettingsPage";
-import GoalsSettingsPage from "@/pages/GoalsSettingsPage";
-import CoachingPage from "@/pages/CoachingPage";
-import LibraryPage from "@/pages/LibraryPage";
-import ThemesSettingsPage from "@/pages/ThemesSettingsPage";
-import FontsSettingsPage from "@/pages/FontsSettingsPage";
-import RemindersSettingsPage from "@/pages/RemindersSettingsPage";
-import ExportPage from "@/pages/ExportPage";
-import BookBuilderPage from "@/pages/BookBuilderPage";
-import OnboardingPage from "@/pages/OnboardingPage";
-import AdminDashboard from "@/pages/AdminDashboard";
-import PricingPage from "@/pages/PricingPage";
-import OAuthConsent from "@/pages/OAuthConsent";
+const AuthPage = lazy(() => import("@/pages/AuthPage"));
+const HomePage = lazy(() => import("@/pages/HomePage"));
+const RecordPage = lazy(() => import("@/pages/RecordPage"));
+const InsightsPage = lazy(() => import("@/pages/InsightsPage"));
+const SettingsPage = lazy(() => import("@/pages/SettingsPage"));
+const CalendarPage = lazy(() => import("@/pages/CalendarPage"));
+const EntryDetailPage = lazy(() => import("@/pages/EntryDetailPage"));
+const SecuritySettingsPage = lazy(() => import("@/pages/SecuritySettingsPage"));
+const ProfileSettingsPage = lazy(() => import("@/pages/ProfileSettingsPage"));
+const GoalsSettingsPage = lazy(() => import("@/pages/GoalsSettingsPage"));
+const CoachingPage = lazy(() => import("@/pages/CoachingPage"));
+const LibraryPage = lazy(() => import("@/pages/LibraryPage"));
+const ThemesSettingsPage = lazy(() => import("@/pages/ThemesSettingsPage"));
+const FontsSettingsPage = lazy(() => import("@/pages/FontsSettingsPage"));
+const RemindersSettingsPage = lazy(() => import("@/pages/RemindersSettingsPage"));
+const ExportPage = lazy(() => import("@/pages/ExportPage"));
+const BookBuilderPage = lazy(() => import("@/pages/BookBuilderPage"));
+const OnboardingPage = lazy(() => import("@/pages/OnboardingPage"));
+const AdminDashboard = lazy(() => import("@/pages/AdminDashboard"));
+const PricingPage = lazy(() => import("@/pages/PricingPage"));
+const OAuthConsent = lazy(() => import("@/pages/OAuthConsent"));
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { SubscriptionProvider } from "@/contexts/SubscriptionContext";
 import { FontProvider, FONT_OPTIONS, useFont } from "@/contexts/FontContext";
-import NotFound from "./pages/NotFound";
+const NotFound = lazy(() => import("@/pages/NotFound"));
 
 
 const queryClient = new QueryClient();
@@ -125,8 +125,15 @@ const PublicRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>;
 };
 
+const RouteLoading = () => (
+  <div className="min-h-screen gradient-warm flex items-center justify-center" role="status" aria-label="Loading page">
+    <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+  </div>
+);
+
 const AppRoutes = () => {
   return (
+    <Suspense fallback={<RouteLoading />}>
     <Routes>
       <Route
         path="/auth"
@@ -292,6 +299,7 @@ const AppRoutes = () => {
       <Route path="*" element={<NotFound />} />
 
     </Routes>
+    </Suspense>
   );
 };
 
