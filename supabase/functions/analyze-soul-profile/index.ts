@@ -9,9 +9,14 @@ const corsHeaders = {
 
 async function requireUser(req: Request) {
   const authHeader = req.headers.get('Authorization');
-  if (!authHeader?.startsWith('Bearer ')) return null;
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!);
-  const { data, error } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''));
+  const bearerMatch = authHeader?.match(/^Bearer\\s+(\\S+)$/i);
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  if (!bearerMatch || !supabaseUrl || !anonKey) return null;
+  const supabase = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await supabase.auth.getUser(bearerMatch[1]);
   if (error || !data?.user) return null;
   return data.user;
 }
@@ -20,6 +25,12 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json', Allow: 'POST, OPTIONS' },
+    });
+  }
 
   const user = await requireUser(req);
   if (!user) {
@@ -27,10 +38,17 @@ serve(async (req) => {
   }
 
   try {
-    const { answers, worldview, language } = await req.json();
+    const body = await req.json().catch(() => null);
+    const answers = body?.answers;
+    const worldview = typeof body?.worldview === 'string' ? body.worldview.slice(0, 1000) : '';
+    const supportedLanguages = ['en', 'fr', 'es', 'ar', 'sw', 'zh', 'ja', 'de'];
+    const language = supportedLanguages.includes(body?.language) ? body.language : 'en';
 
-    if (!answers || !Array.isArray(answers) || answers.length < 6) {
-      throw new Error('At least 6 answers are required');
+    if (!Array.isArray(answers) || answers.length < 6 || answers.length > 7 ||
+        !answers.every((answer: unknown) => typeof answer === 'string' && answer.trim().length > 0 && answer.length <= 2000)) {
+      return new Response(JSON.stringify({ error: 'Provide 6 or 7 valid answers, each up to 2000 characters' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const OPENAI_API_KEY = Deno.env.get('OPENAI_API_KEY');
@@ -80,6 +98,7 @@ Guidelines:
         'Authorization': `Bearer ${OPENAI_API_KEY}`,
         'Content-Type': 'application/json',
       },
+      signal: AbortSignal.timeout(30_000),
       body: JSON.stringify({
         model: 'gpt-4o-mini',
         messages: [
@@ -109,9 +128,8 @@ Guidelines:
 
   } catch (error) {
     console.error('Error in analyze-soul-profile:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return new Response(
-      JSON.stringify({ error: errorMessage }),
+      JSON.stringify({ error: 'Profile analysis temporarily unavailable' }),
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
