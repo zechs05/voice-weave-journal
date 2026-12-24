@@ -80,6 +80,7 @@ jobs:
         run: >-
           deno check --node-modules-dir=auto
           supabase/functions/_shared/openrouter.ts
+          supabase/functions/_shared/pin.ts
           supabase/functions/transcribe-audio/index.ts
           supabase/functions/enhance-text/index.ts
           supabase/functions/translate-text/index.ts
@@ -94,3 +95,5 @@ jobs:
           supabase/functions/verify-pin/index.ts
           supabase/functions/manage-pin/index.ts
           supabase/functions/generate-coaching-insights/index.ts
+      - name: Test PIN hashing and legacy migration
+        run: deno test --node-modules-dir=auto supabase/functions/_shared/pin_test.ts
