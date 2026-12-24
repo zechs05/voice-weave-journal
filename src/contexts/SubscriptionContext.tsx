@@ -5,15 +5,13 @@ import { useAuth } from '@/contexts/AuthContext';
 // Stripe product/price mapping
 export const SUBSCRIPTION_TIERS = {
   monthly: {
-    price_id: "price_1Uq2WpCpmDWPHxYFpkUo8u2q",
-    product_id: "prod_Vrm40f5jWwvA2H",
+    lookup_key: "soul_journal_premium_monthly",
     price: 9.99,
     interval: "month" as const,
     label: "Monthly",
   },
   yearly: {
-    price_id: "price_1Uq2WqCpmDWPHxYFe29Da4np",
-    product_id: "prod_Vrm40f5jWwvA2H",
+    lookup_key: "soul_journal_premium_yearly",
     price: 69.99,
     interval: "year" as const,
     label: "Yearly",
