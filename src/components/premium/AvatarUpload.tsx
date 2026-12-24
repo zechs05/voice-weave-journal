@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { getAvatarSignedUrl } from "@/lib/avatarStorage";
 import { motion } from "framer-motion";
 import { Camera, Loader2 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -14,17 +15,6 @@ interface AvatarUploadProps {
 
 const AVATAR_BUCKET = "avatars";
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
-
-const getAvatarStoragePath = (value: string): string => {
-  const marker = "/storage/v1/object/public/avatars/";
-  const markerIndex = value.indexOf(marker);
-
-  if (markerIndex === -1) return value.split("?")[0];
-
-  return decodeURIComponent(
-    value.slice(markerIndex + marker.length).split("?")[0],
-  );
-};
 
 const AvatarUpload = ({ userId, currentAvatarUrl, displayName, onAvatarChange }: AvatarUploadProps) => {
   const [uploading, setUploading] = useState(false);
@@ -42,13 +32,8 @@ const AvatarUpload = ({ userId, currentAvatarUrl, displayName, onAvatarChange }:
       }
 
       try {
-        const storagePath = getAvatarStoragePath(currentAvatarUrl);
-        const { data, error } = await supabase.storage
-          .from(AVATAR_BUCKET)
-          .createSignedUrl(storagePath, SIGNED_URL_TTL_SECONDS);
-
-        if (error) throw error;
-        if (active) setAvatarUrl(data.signedUrl);
+        const signedUrl = await getAvatarSignedUrl(currentAvatarUrl);
+        if (active) setAvatarUrl(signedUrl);
       } catch (error) {
         console.error("Error loading private avatar:", error);
         if (active) setAvatarUrl(null);
