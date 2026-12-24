@@ -152,7 +152,7 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
     return data.translatedText;
   };
 
-  const generateVoice = async (text: string, voiceId?: string, entryId?: string, textType?: 'entry' | 'reflection'): Promise<string> => {
+  const generateVoice = async (text: string, entryId?: string, textType?: 'entry' | 'reflection'): Promise<string> => {
     // Check cache first if entryId is provided
     // IMPORTANT: Only use voice-cache/ paths (AI-generated), never raw recordings
     if (entryId) {
@@ -177,28 +177,20 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
       }
     }
 
-    // Fetch user's voice clone ID and gender preference
-    let selectedVoiceId = voiceId;
+    // Use a standard AI voice selected by language and account preference.
     let userGender = 'male';
-    if (!selectedVoiceId) {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('voice_clone_id, gender')
-          .eq('id', user.id)
-          .single();
-        if (profile?.voice_clone_id) {
-          selectedVoiceId = profile.voice_clone_id;
-        }
-        if ((profile as any)?.gender) {
-          userGender = (profile as any).gender;
-        }
-      }
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('gender')
+        .eq('id', user.id)
+        .single();
+      if ((profile as any)?.gender) userGender = (profile as any).gender;
     }
 
     const { data, error } = await supabase.functions.invoke('generate-voice', {
-      body: { text, voiceId: selectedVoiceId, entryId, textType, language: appLanguage || 'en', gender: userGender },
+      body: { text, entryId, textType, language: appLanguage || 'en', gender: userGender },
     });
 
     if (error) throw new Error(error.message);
@@ -237,19 +229,6 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
     return `[${mode.toUpperCase()}]${data.reflection}`;
   };
 
-  const uploadAudio = async (audioBlob: Blob, userId: string): Promise<string> => {
-    const fileName = `${userId}/${Date.now()}.webm`;
-    
-    const { data, error } = await supabase.storage
-      .from('journal-audio')
-      .upload(fileName, audioBlob, {
-        contentType: 'audio/webm',
-      });
-
-    if (error) throw new Error(error.message);
-    
-    return data.path;
-  };
 
   const uploadPhoto = async (file: File, userId: string): Promise<string> => {
     const fileExt = file.name.split('.').pop();
@@ -274,7 +253,6 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
     mood: string;
     moodScore?: number | null;
     playbackLanguage: string;
-    audioUrl?: string;
     richContent?: string | null;
     weather?: any;
     location?: any;
@@ -293,7 +271,6 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
         mood: entry.mood,
         mood_score: entry.moodScore ?? null,
         playback_language: entry.playbackLanguage,
-        audio_url: entry.audioUrl,
         rich_content: entry.richContent ?? null,
         weather: entry.weather ?? null,
         location: entry.location ?? null,
@@ -396,7 +373,6 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
     translateText,
     generateVoice,
     generateSoulReflection,
-    uploadAudio,
     uploadPhoto,
     saveEntry,
     saveEntryMedia,
