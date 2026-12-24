@@ -4,21 +4,26 @@
 
 This deployment is independent of Lovable. GitHub Actions uses the Supabase CLI to apply the repository migration chain and deploy the Edge Functions from `main`.
 
-The workflow is manual. It requires the exact confirmation text `DEPLOY` and a protected GitHub environment named `production`. Configure required reviewers on that environment so a second approval is required before the job receives production secrets.
+The workflow has two modes:
+
+- Preview mode lists remote migration history and prints the pending migration plan. It does not change the database or deploy functions.
+- Deployment mode repeats the preview, requires the exact text `DEPLOY`, then applies migrations and deploys Edge Functions.
+
+Both modes use a protected GitHub environment named `production`. Configure required reviewers on that environment. The reviewer approval occurs before production secrets are made available.
 
 ## Required GitHub configuration
 
-Add these repository or environment secrets:
+Add these secrets to the GitHub `production` environment:
 
 - `SUPABASE_ACCESS_TOKEN`: Supabase personal access token with access to the project.
 - `SUPABASE_DB_PASSWORD`: database password for the linked Supabase project.
 - `SUPABASE_PROJECT_REF`: must equal `hxspzfdfyiuouneslkyq`.
 
-Use the GitHub `production` environment for these secrets. Do not commit credentials, paste them into issues, or send them in chat.
+Do not commit credentials, paste them into issues, or send them in chat.
 
 ## Required Supabase Function secrets
 
-Before deploying, verify the production Supabase project already has the secrets required by the functions. Supabase supplies its standard project URL and API keys to Edge Functions. Application-specific secrets referenced by this repository include:
+Before deploying, verify the production Supabase project already has the secrets required by the functions. Supabase supplies its standard project URL and API keys to Edge Functions. Application-specific secrets referenced by the repository include:
 
 - `APP_URL`: required by checkout and customer portal functions. It must be the canonical HTTPS production URL.
 - `STRIPE_SECRET_KEY`: required by subscription and checkout functions.
@@ -32,15 +37,15 @@ Check the current source before adding or rotating any secret. Keep existing pro
 
 1. Confirm the production Supabase project ref is `hxspzfdfyiuouneslkyq`.
 2. Confirm a current recoverable database backup exists using the Supabase dashboard or your established backup process.
-3. Compare the remote migration history with the repository. Resolve any migration-history drift before running the workflow. Do not mark migrations as applied merely to make the lists match.
+3. Compare the remote migration history with the repository. Resolve any migration-history drift before deployment. Do not mark migrations as applied merely to make the lists match.
 4. Verify the required Function secrets, especially the HTTPS `APP_URL`.
 5. Open GitHub Actions and run **Supabase Production Deployment** from the `main` branch.
-6. Enter `DEPLOY`. A reviewer must approve the protected `production` environment.
-7. Inspect the migration list and dry-run output in the workflow logs. Confirm the pending migrations are the expected repository migrations.
-8. Allow the workflow to apply migrations and deploy each function.
+6. For the first run, leave `apply_changes` set to false. Approve the protected environment and inspect the migration list and dry-run output.
+7. Confirm the preview contains only the expected pending migrations. If anything is unexpected, stop and investigate.
+8. Start a second workflow run. Set `apply_changes` to true and enter `DEPLOY` in `confirm_production`. Approve the protected environment.
 9. Verify the workflow result, then perform the application smoke tests below.
 
-The workflow deliberately refuses to target a different Supabase project. It runs migrations before deploying functions so the database schema is ready before the new function code is activated.
+The workflow refuses to target a different Supabase project. It applies migrations before deploying functions so the database schema is ready before new function code is activated. It deploys every function directory except the shared-code directory, and it does not use the destructive `--prune` option.
 
 ## Post-deployment smoke tests
 
@@ -57,7 +62,7 @@ The workflow deliberately refuses to target a different Supabase project. It run
 
 ## Failure and recovery
 
-- If the migration preview shows unexpected migrations or migration-history drift, stop before the apply step. Reconcile the history and inspect the SQL first.
+- If the migration preview shows unexpected migrations or migration-history drift, stop before the apply run. Reconcile the history and inspect the SQL first.
 - If a migration fails, stop the workflow. Do not manually delete migration records or rerun modified SQL against production. Inspect the database state and prepare a reviewed forward-fix or a documented restore plan.
 - If a Function deployment fails after migrations succeed, leave the database migrations in place and redeploy the affected function after correcting the cause. Do not roll back schema changes automatically.
 - For data corruption or loss, use the verified backup and Supabase recovery procedure. SQL migrations are not automatically reversible.
