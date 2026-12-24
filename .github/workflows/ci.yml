@@ -76,7 +76,7 @@ jobs:
           deno-version: v2.x
       - name: Type-check shared auth and AI functions
         run: >-
-          deno check
+          deno check --node-modules-dir=auto
           supabase/functions/_shared/openrouter.ts
           supabase/functions/transcribe-audio/index.ts
           supabase/functions/enhance-text/index.ts
