@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useCallback, useRef, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -54,59 +54,93 @@ interface SubscriptionContextType extends SubscriptionState {
   canUseFeature: (feature: keyof typeof FREE_LIMITS) => boolean;
 }
 
+const EMPTY_SUBSCRIPTION: SubscriptionState = {
+  subscribed: false,
+  planType: null,
+  subscriptionEnd: null,
+  isManualGrant: false,
+  loading: false,
+};
+
 const SubscriptionContext = createContext<SubscriptionContextType | undefined>(undefined);
 
 export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
   const { user, session } = useAuth();
   const [state, setState] = useState<SubscriptionState>({
-    subscribed: false,
-    planType: null,
-    subscriptionEnd: null,
-    isManualGrant: false,
+    ...EMPTY_SUBSCRIPTION,
     loading: true,
   });
+  const requestGeneration = useRef(0);
+  const activeUserId = useRef<string | null>(user?.id ?? null);
 
   const checkSubscription = useCallback(async () => {
-    if (!session?.access_token) {
-      setState(prev => ({ ...prev, subscribed: false, loading: false }));
+    const requestId = ++requestGeneration.current;
+    const requestedUserId = user?.id ?? null;
+    const accessToken = session?.access_token;
+
+    if (!requestedUserId || !accessToken) {
+      if (requestId === requestGeneration.current) {
+        setState({ ...EMPTY_SUBSCRIPTION });
+      }
       return;
     }
 
+    setState((current) => ({
+      ...current,
+      subscribed: false,
+      planType: null,
+      subscriptionEnd: null,
+      isManualGrant: false,
+      loading: true,
+    }));
+
     try {
       const { data, error } = await supabase.functions.invoke('check-subscription', {
-        headers: { Authorization: `Bearer ${session.access_token}` },
+        headers: { Authorization: `Bearer ${accessToken}` },
       });
 
+      // A slower response from a previous account must never grant access to
+      // the account currently signed in.
+      if (requestId !== requestGeneration.current || activeUserId.current !== requestedUserId) return;
       if (error) throw error;
 
       setState({
-        subscribed: data?.subscribed || false,
+        subscribed: data?.subscribed === true,
         planType: data?.plan_type || null,
         subscriptionEnd: data?.subscription_end || null,
-        isManualGrant: data?.is_manual_grant || false,
+        isManualGrant: data?.is_manual_grant === true,
         loading: false,
       });
-    } catch (e) {
-      console.error('Failed to check subscription:', e);
-      setState(prev => ({ ...prev, loading: false }));
+    } catch (error) {
+      if (requestId !== requestGeneration.current || activeUserId.current !== requestedUserId) return;
+      console.error('Failed to check subscription:', error);
+      // Fail closed. Do not retain a previous Premium result after a failed
+      // check for the current account.
+      setState({ ...EMPTY_SUBSCRIPTION });
     }
-  }, [session?.access_token]);
+  }, [session?.access_token, user?.id]);
 
-  // Check on mount and auth change
   useEffect(() => {
-    if (user) {
-      checkSubscription();
-    } else {
-      setState({ subscribed: false, planType: null, subscriptionEnd: null, isManualGrant: false, loading: false });
-    }
-  }, [user, checkSubscription]);
+    activeUserId.current = user?.id ?? null;
+    requestGeneration.current += 1;
 
-  // Auto-refresh every 60 seconds
+    if (!user) {
+      setState({ ...EMPTY_SUBSCRIPTION });
+      return;
+    }
+
+    setState({ ...EMPTY_SUBSCRIPTION, loading: true });
+    void checkSubscription();
+  }, [user?.id, checkSubscription]);
+
+  // Auto-refresh every 60 seconds for the active account only.
   useEffect(() => {
     if (!user) return;
-    const interval = setInterval(checkSubscription, 60000);
+    const interval = setInterval(() => {
+      void checkSubscription();
+    }, 60000);
     return () => clearInterval(interval);
-  }, [user, checkSubscription]);
+  }, [user?.id, checkSubscription]);
 
   const isPremium = state.subscribed;
   const limits = isPremium ? PREMIUM_ENTITLEMENTS : FREE_LIMITS;
