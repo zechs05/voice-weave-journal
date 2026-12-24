@@ -181,7 +181,6 @@ const PinLockScreen = ({ onUnlock }: PinLockScreenProps) => {
         ))}
       </div>
 
-}
     </div>
   );
 };
