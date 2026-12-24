@@ -308,8 +308,15 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
       .select()
       .single();
 
-    if (error) throw new Error(error.message);
-    
+    if (error) {
+      if (entry.usageReservationId) {
+        await supabase.rpc("release_usage_reservation", {
+          p_reservation_id: entry.usageReservationId,
+        });
+      }
+      throw new Error(error.message);
+    }
+
     return data;
   };
 
