@@ -100,7 +100,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     let disposed = false;
 
     const applySession = async (nextSession: Session | null, revision: number) => {
-      if (!isCurrentSessionRequest(revision, authRevision.current, currentUser.id, activeUserId.current)) return;
+      if (disposed || revision !== authRevision.current) return;
       activeUserId.current = nextSession?.user?.id ?? null;
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
@@ -121,7 +121,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         syncAccountTimezone(),
       ]);
 
-      if (disposed || revision !== authRevision.current) return;
+      if (!isCurrentSessionRequest(revision, authRevision.current, currentUser.id, activeUserId.current)) return;
       setIsAdmin(admin);
       setTimezoneReady(true);
     };
