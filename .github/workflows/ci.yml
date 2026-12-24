@@ -86,3 +86,6 @@ jobs:
           supabase/functions/generate-soul-reflection/index.ts
           supabase/functions/analyze-soul-profile/index.ts
           supabase/functions/batch-mood-update/index.ts
+          supabase/functions/check-subscription/index.ts
+          supabase/functions/create-checkout/index.ts
+          supabase/functions/customer-portal/index.ts
