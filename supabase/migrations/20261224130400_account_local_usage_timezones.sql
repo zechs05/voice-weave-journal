@@ -50,6 +50,11 @@ BEGIN
     RAISE EXCEPTION 'Invalid time zone' USING ERRCODE = '22023';
   END IF;
 
+  -- Serialize time-zone changes against every quota operation.
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_user::text || ':text', 0));
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_user::text || ':audio', 0));
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_user::text || ':coaching', 0));
+
   SELECT timezone INTO v_current_timezone
   FROM public.profiles WHERE id = v_user FOR UPDATE;
 
@@ -124,6 +129,8 @@ BEGIN
     RAISE EXCEPTION 'Unsupported usage kind' USING ERRCODE = '22023';
   END IF;
 
+  PERFORM pg_advisory_xact_lock(hashtextextended(v_user::text || ':' || p_kind, 0));
+
   SELECT timezone INTO v_timezone FROM public.profiles WHERE id = v_user;
   IF v_timezone IS NULL OR NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = v_timezone
@@ -136,8 +143,6 @@ BEGIN
     ELSE date_trunc('month', now() AT TIME ZONE v_timezone)::date
   END;
   v_limit := CASE p_kind WHEN 'audio' THEN 1 ELSE 10 END;
-
-  PERFORM pg_advisory_xact_lock(hashtextextended(v_user::text || ':' || p_kind, 0));
 
   UPDATE public.usage_reservations
     SET status = 'released'
@@ -257,6 +262,14 @@ BEGIN
 
   NEW.created_at := now();
 
+  IF NEW.entry_type = 'text' THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(NEW.user_id::text || ':text', 0));
+  ELSIF NEW.entry_type = 'audio' THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(NEW.user_id::text || ':audio', 0));
+  ELSE
+    RAISE EXCEPTION 'Invalid journal entry type' USING ERRCODE = '22023';
+  END IF;
+
   SELECT timezone INTO v_timezone FROM public.profiles WHERE id = NEW.user_id;
   IF v_timezone IS NULL OR NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_timezone_names WHERE name = v_timezone
@@ -269,8 +282,6 @@ BEGIN
   NEW.usage_period_start := v_period;
 
   IF NEW.entry_type = 'text' THEN
-    PERFORM pg_advisory_xact_lock(hashtextextended(NEW.user_id::text || ':text', 0));
-
     IF NOT EXISTS (
       SELECT 1 FROM public.subscriptions
       WHERE user_id = NEW.user_id AND status = 'active'
@@ -287,7 +298,6 @@ BEGIN
     IF NEW.usage_reservation_id IS NULL THEN
       RAISE EXCEPTION 'Audio entry reservation required' USING ERRCODE = 'P0001';
     END IF;
-    PERFORM pg_advisory_xact_lock(hashtextextended(NEW.user_id::text || ':audio', 0));
     SELECT * INTO v_reservation
       FROM public.usage_reservations
       WHERE id = NEW.usage_reservation_id AND user_id = NEW.user_id
