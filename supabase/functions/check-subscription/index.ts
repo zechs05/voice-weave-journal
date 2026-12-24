@@ -40,7 +40,7 @@ serve(async (req) => {
     if (!stripeKey) throw new Error("STRIPE_SECRET_KEY is not set");
 
     const authHeader = req.headers.get("Authorization");
-    const bearerMatch = authHeader?.match(/^Bearer\\s+(\\S+)$/i);
+    const bearerMatch = authHeader?.match(/^Bearer\s+(\S+)$/i);
     if (!bearerMatch) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
