@@ -200,6 +200,17 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub', test_user::text, true);
   PERFORM public.set_account_timezone('Asia/Tokyo');
 
+  -- Direct profile writes must not bypass the validated timezone RPC.
+  blocked := false;
+  BEGIN
+    UPDATE public.profiles SET timezone = 'UTC' WHERE id = test_user;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Direct profile update bypassed time-zone validation';
+  END IF;
+
   INSERT INTO public.journal_entries (user_id, title, enhanced_text, entry_type)
   VALUES
     (test_user, 'First local-day entry', 'Test content', 'text'),
@@ -256,6 +267,19 @@ BEGIN
   INSERT INTO public.profiles (id) VALUES (test_user)
   ON CONFLICT (id) DO NOTHING;
   PERFORM set_config('request.jwt.claim.sub', test_user::text, true);
+  PERFORM public.set_account_timezone('Africa/Bujumbura');
+
+  -- The RPC remains the only permitted path for changing the profile zone.
+  blocked := false;
+  BEGIN
+    UPDATE public.profiles SET timezone = 'UTC' WHERE id = test_user;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Direct profile update changed the account time zone';
+  END IF;
+  PERFORM public.set_account_timezone('Asia/Kolkata');
   PERFORM public.set_account_timezone('Africa/Bujumbura');
 
   INSERT INTO public.usage_reservations
