@@ -13,7 +13,7 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
   const transcribeAudio = async (
     audioBlob: Blob,
     languageOverride?: string
-  ): Promise<{ text: string; detectedLanguage: string | null }> => {
+  ): Promise<{ text: string; detectedLanguage: string | null; reservationId: string }> => {
     // DeepSeek ASR accepts 16-bit PCM WAV or Ogg Opus. Convert iPhone Safari
     // recordings to mono 16 kHz WAV before sending them to the Vercel API.
     const audioContext = new AudioContext();
@@ -80,10 +80,11 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
     reader.readAsDataURL(wavBlob);
     const base64Audio = await base64Promise;
 
-    const data = await callVercelAI<{ text: string; language?: string | null }>("transcribe-audio", {
+    const data = await callVercelAI<{ text: string; language?: string | null; reservationId: string }>("transcribe-audio", {
       body: { audio: base64Audio, format: "wav", languageOverride },
     });
-    return { text: data.text, detectedLanguage: data.language ?? null };
+    if (!data.reservationId) throw new Error("Audio usage reservation was not created. Please try again.");
+    return { text: data.text, detectedLanguage: data.language ?? null, reservationId: data.reservationId };
   };
 
 
@@ -277,6 +278,8 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
     timeOfDay?: string | null;
     durationSeconds?: number | null;
     detectedLanguage?: string | null;
+    entryType?: "text" | "audio";
+    usageReservationId?: string | null;
   }) => {
     const user = await requireCurrentUser();
     if (user.id !== entry.userId) {
@@ -299,6 +302,8 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
         time_of_day: entry.timeOfDay ?? null,
         duration_seconds: entry.durationSeconds ?? null,
         detected_language: entry.detectedLanguage ?? null,
+        entry_type: entry.entryType ?? "text",
+        usage_reservation_id: entry.usageReservationId ?? null,
       } as any)
       .select()
       .single();
