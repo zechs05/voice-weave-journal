@@ -32,12 +32,13 @@ jobs:
           cache: npm
       - name: Install dependencies from reconciled lock
         run: npm ci
-      - name: Audit production dependencies
-        run: npm audit --omit=dev --audit-level=high
       - name: Run ESLint
         run: npm run lint
       - name: Build production bundle
         run: npm run build
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
   migration-test:
     name: Apply complete migration chain on isolated PostgreSQL
