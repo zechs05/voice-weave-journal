@@ -60,6 +60,11 @@ BEGIN
     RAISE EXCEPTION 'Service role could not update the PIN hash';
   END IF;
 
+  IF has_column_privilege('authenticated', 'public.profiles', 'pin_hash', 'SELECT')
+    OR has_column_privilege('anon', 'public.profiles', 'pin_hash', 'SELECT') THEN
+    RAISE EXCEPTION 'Client roles must not read PIN hashes';
+  END IF;
+
   IF has_function_privilege('authenticated', 'public.consume_pin_verification_attempt(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Authenticated role must not execute the PIN attempt RPC';
   END IF;
