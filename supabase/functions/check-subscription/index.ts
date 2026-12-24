@@ -98,9 +98,9 @@ serve(async (req) => {
       const priceId = subscription.items.data[0].price.id;
       
       // Determine plan type from price ID
-      if (priceId === "price_1T8kWjCkL5ed5EgT3vQutx72") {
+      if (priceId === "price_1T8kWjCkL5ed5EgT3vQutx72" || priceId === "price_1Uq2WpCpmDWPHxYFpkUo8u2q") {
         planType = "monthly";
-      } else if (priceId === "price_1T8kXACkL5ed5EgTzKtnTnEz") {
+      } else if (priceId === "price_1T8kXACkL5ed5EgTzKtnTnEz" || priceId === "price_1Uq2WqCpmDWPHxYFe29Da4np") {
         planType = "yearly";
       } else {
         planType = "unknown";
