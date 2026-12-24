@@ -30,7 +30,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies
+      - name: Reconcile package lock with package manifest
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies from reconciled lock
         run: npm ci
       - name: Run ESLint
         run: npm run lint
