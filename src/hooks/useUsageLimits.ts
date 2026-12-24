@@ -18,7 +18,7 @@ interface UsageLimits {
 }
 
 export const useUsageLimits = (): UsageLimits => {
-  const { user } = useAuth();
+  const { user, timezoneReady } = useAuth();
   const { isPremium } = useSubscription();
   const [textEntriesToday, setTextEntriesToday] = useState(0);
   const [audioEntriesThisWeek, setAudioEntriesThisWeek] = useState(0);
@@ -28,6 +28,11 @@ export const useUsageLimits = (): UsageLimits => {
 
   const fetchUsage = useCallback(async () => {
     const requestId = ++requestIdRef.current;
+
+    if (user && !timezoneReady) {
+      setLoading(true);
+      return;
+    }
 
     if (!user || isPremium) {
       setTextEntriesToday(0);
@@ -56,7 +61,7 @@ export const useUsageLimits = (): UsageLimits => {
     } finally {
       if (requestId === requestIdRef.current) setLoading(false);
     }
-  }, [user, isPremium]);
+  }, [user, isPremium, timezoneReady]);
 
   useEffect(() => {
     fetchUsage();
