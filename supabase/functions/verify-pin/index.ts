@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hashPin, verifyStoredPin } from "../_shared/pin.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,69 +13,6 @@ const json = (body: unknown, status = 200, extraHeaders: Record<string, string> 
     headers: { ...corsHeaders, ...extraHeaders, "Content-Type": "application/json" },
   });
 
-const toHex = (bytes: Uint8Array) =>
-  Array.from(bytes).map((byte) => byte.toString(16).padStart(2, "0")).join("");
-
-const fromHex = (value: string) => {
-  if (!/^(?:[0-9a-f]{2})+$/i.test(value)) throw new Error("Invalid encoded PIN hash");
-  return new Uint8Array(value.match(/.{2}/g)!.map((byte) => parseInt(byte, 16)));
-};
-
-function constantTimeEqual(left: Uint8Array, right: Uint8Array): boolean {
-  let mismatch = left.length ^ right.length;
-  const length = Math.max(left.length, right.length);
-  for (let index = 0; index < length; index += 1) {
-    mismatch |= (left[index] ?? 0) ^ (right[index] ?? 0);
-  }
-  return mismatch === 0;
-}
-
-async function sha256Hex(input: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
-  return toHex(new Uint8Array(digest));
-}
-
-async function hashPin(pin: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
-  const derived = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", salt, iterations: 310_000, hash: "SHA-256" },
-    key,
-    256,
-  );
-  return `pbkdf2-sha256$310000$${toHex(salt)}$${toHex(new Uint8Array(derived))}`;
-}
-
-async function verifyStoredPin(pin: string, userId: string, storedHash: string) {
-  if (storedHash.startsWith("pbkdf2-sha256$")) {
-    const parts = storedHash.split("$");
-    if (parts.length !== 4 || parts[0] !== "pbkdf2-sha256") return { ok: false, legacy: false };
-    const iterations = Number(parts[1]);
-    if (!Number.isInteger(iterations) || iterations < 100_000 || iterations > 1_000_000) {
-      return { ok: false, legacy: false };
-    }
-    const salt = fromHex(parts[2]);
-    const expected = fromHex(parts[3]);
-    if (salt.length !== 16 || expected.length !== 32) return { ok: false, legacy: false };
-    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(pin), "PBKDF2", false, ["deriveBits"]);
-    const derived = await crypto.subtle.deriveBits(
-      { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
-      key,
-      256,
-    );
-    return { ok: constantTimeEqual(new Uint8Array(derived), expected), legacy: false };
-  }
-
-  // Legacy SHA-256 hashes are upgraded to PBKDF2 immediately after a successful unlock.
-  const candidate = fromHex(await sha256Hex(pin + userId));
-  let expected: Uint8Array;
-  try {
-    expected = fromHex(storedHash);
-  } catch {
-    return { ok: false, legacy: false };
-  }
-  return { ok: constantTimeEqual(candidate, expected), legacy: true };
-}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
