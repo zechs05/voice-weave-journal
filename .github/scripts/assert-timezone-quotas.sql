@@ -174,3 +174,102 @@ BEGIN
   END IF;
 END
 $$;
+
+
+-- Verify the text-entry trigger enforces the daily cap in the account zone.
+DO $$
+DECLARE
+  test_user uuid := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  summary jsonb;
+  blocked boolean;
+BEGIN
+  INSERT INTO auth.users (id) VALUES (test_user)
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO public.profiles (id) VALUES (test_user)
+  ON CONFLICT (id) DO NOTHING;
+  PERFORM set_config('request.jwt.claim.sub', test_user::text, true);
+  PERFORM public.set_account_timezone('Asia/Tokyo');
+
+  INSERT INTO public.journal_entries (user_id, title, enhanced_text, entry_type)
+  VALUES
+    (test_user, 'First local-day entry', 'Test content', 'text'),
+    (test_user, 'Second local-day entry', 'Test content', 'text');
+
+  blocked := false;
+  BEGIN
+    INSERT INTO public.journal_entries (user_id, title, enhanced_text, entry_type)
+    VALUES (test_user, 'Third local-day entry', 'Test content', 'text');
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Third daily text entry was not blocked';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.journal_entries
+    WHERE user_id = test_user
+      AND (usage_timezone <> 'Asia/Tokyo'
+        OR usage_period_start <> (now() AT TIME ZONE 'Asia/Tokyo')::date)
+  ) THEN
+    RAISE EXCEPTION 'Text entries were not classified in the account-local day';
+  END IF;
+
+  summary := public.get_usage_summary();
+  IF summary->>'timezone' <> 'Asia/Tokyo'
+    OR summary->>'textEntriesToday' <> '2' THEN
+    RAISE EXCEPTION 'Usage summary did not report the local-day text count: %', summary;
+  END IF;
+
+  blocked := false;
+  BEGIN
+    PERFORM public.set_account_timezone('UTC');
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Time-zone change bypassed an active daily text quota';
+  END IF;
+END
+$$;
+
+-- Expired reservations must be released before the next local-week reservation.
+DO $$
+DECLARE
+  test_user uuid := 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  expired_reservation uuid;
+  result jsonb;
+  final_status text;
+BEGIN
+  INSERT INTO auth.users (id) VALUES (test_user)
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO public.profiles (id) VALUES (test_user)
+  ON CONFLICT (id) DO NOTHING;
+  PERFORM set_config('request.jwt.claim.sub', test_user::text, true);
+  PERFORM public.set_account_timezone('Africa/Bujumbura');
+
+  INSERT INTO public.usage_reservations
+    (user_id, usage_kind, period_start, timezone_name, status, expires_at)
+  VALUES (
+    test_user,
+    'audio',
+    date_trunc('week', now() AT TIME ZONE 'Africa/Bujumbura')::date,
+    'Africa/Bujumbura',
+    'reserved',
+    now() - interval '1 minute'
+  )
+  RETURNING id INTO expired_reservation;
+
+  result := public.reserve_usage('audio');
+  IF result->>'allowed' <> 'true'
+    OR result->>'timezone' <> 'Africa/Bujumbura' THEN
+    RAISE EXCEPTION 'Expired audio reservation blocked a new local-week reservation: %', result;
+  END IF;
+
+  SELECT status INTO final_status
+  FROM public.usage_reservations WHERE id = expired_reservation;
+  IF final_status <> 'released' THEN
+    RAISE EXCEPTION 'Expired reservation was not marked released';
+  END IF;
+END
+$$;
