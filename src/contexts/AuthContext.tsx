@@ -7,6 +7,7 @@ interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
+  timezoneReady: boolean;
   isAdmin: boolean;
   signUp: (email: string, password: string, displayName?: string, redirectUrl?: string) => Promise<{ error: Error | null }>;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
@@ -19,6 +20,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [timezoneReady, setTimezoneReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
   const clearStaleAuthState = () => {
@@ -94,36 +96,43 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       (event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
-        setLoading(false);
         if (session?.user) {
-          setTimeout(() => {
+          setTimezoneReady(false);
+          setTimeout(async () => {
             checkAdminRole(session.user.id);
             backfillDisplayName(session.user);
-            syncAccountTimezone();
+            await syncAccountTimezone();
+            setTimezoneReady(true);
           }, 0);
         } else {
+          setTimezoneReady(true);
           setIsAdmin(false);
         }
+        setLoading(false);
       }
     );
 
     supabase.auth.getSession()
-      .then(({ data: { session }, error }) => {
+      .then(async ({ data: { session }, error }) => {
         if (isMissingRefreshTokenError(error)) {
           clearStaleAuthState();
           setSession(null);
           setUser(null);
           setIsAdmin(false);
+          setTimezoneReady(true);
           return;
         }
 
         setSession(session);
         setUser(session?.user ?? null);
         if (session?.user) {
+          setTimezoneReady(false);
           checkAdminRole(session.user.id);
           backfillDisplayName(session.user);
-          syncAccountTimezone();
+          await syncAccountTimezone();
+          setTimezoneReady(true);
         } else {
+          setTimezoneReady(true);
           setIsAdmin(false);
         }
       })
@@ -134,6 +143,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setSession(null);
         setUser(null);
         setIsAdmin(false);
+        setTimezoneReady(true);
       })
       .finally(() => {
         setLoading(false);
@@ -181,7 +191,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, loading, isAdmin, signUp, signIn, signOut }}>
+    <AuthContext.Provider value={{ user, session, loading, timezoneReady, isAdmin, signUp, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   );
