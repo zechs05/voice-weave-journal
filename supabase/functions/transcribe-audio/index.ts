@@ -49,7 +49,11 @@ class UpstreamError extends Error {
 }
 
 // Primary transcription uses the administrator-configured OpenRouter model.
-async function transcribeWithOpenRouter(binaryAudio: Uint8Array, languageOverride?: string): Promise<string> {
+async function transcribeWithOpenRouter(
+  binaryAudio: Uint8Array,
+  format: "wav" | "webm",
+  languageOverride?: string,
+): Promise<string> {
   const settings = await getOpenRouterSettings();
   let bytes = "";
   const chunkSize = 0x8000;
@@ -129,15 +133,32 @@ serve(async (req) => {
   try {
     const body = await req.json();
     const audio = body?.audio;
+    // The browser currently converts recordings to WAV before sending them.
+    // Keep WEBM as the default for older callers that omit the format field.
+    const format = body?.format ?? "webm";
     // `languageOverride` forces a language; plain `language` (the UI language) is
     // intentionally ignored so the spoken language is preserved.
     const languageOverride: string | undefined = body?.languageOverride;
-    if (!audio) throw new UpstreamError('No audio data provided', 400);
 
-    console.log('Received audio. Override:', languageOverride || 'auto-detect');
+    if (typeof audio !== "string" || audio.length === 0) {
+      throw new UpstreamError("No audio data provided", 400);
+    }
+    if (format !== "wav" && format !== "webm") {
+      throw new UpstreamError("Unsupported audio format. Use WAV or WEBM.", 400);
+    }
+    // A 90-second mono 16 kHz PCM WAV is approximately 3.84 MB when base64 encoded.
+    // Reject oversized or malformed payloads before allocating decoded audio buffers.
+    if (audio.length > 4_000_000) {
+      throw new UpstreamError("Recording is too large. Keep recordings to 90 seconds or less.", 413);
+    }
+    if (audio.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(audio)) {
+      throw new UpstreamError("Audio data is not valid base64.", 400);
+    }
+
+    console.log("Received audio. Format:", format, "Override:", languageOverride || "auto-detect");
     const binaryAudio = processBase64Chunks(audio);
 
-    const text = await transcribeWithOpenRouter(binaryAudio, languageOverride);
+    const text = await transcribeWithOpenRouter(binaryAudio, format, languageOverride);
 
     const detected = languageOverride && languageOverride !== 'auto'
       ? languageOverride
