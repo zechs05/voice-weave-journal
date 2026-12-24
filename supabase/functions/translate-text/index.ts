@@ -37,6 +37,12 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json', Allow: 'POST, OPTIONS' },
+    });
+  }
 
   const user = await requireUser(req);
   if (!user) {
@@ -44,17 +50,36 @@ serve(async (req) => {
   }
 
   try {
-    const { text, targetLanguage } = await req.json();
+    const body = await req.json().catch(() => null);
+    const text = body?.text;
+    const targetLanguage = body?.targetLanguage;
 
-    if (!text) {
-      throw new Error('No text provided');
+    if (typeof text !== 'string' || !text.trim()) {
+      return new Response(JSON.stringify({ error: 'Text is required.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (text.length > 20000) {
+      return new Response(JSON.stringify({ error: 'Text exceeds the 20,000 character limit.' }), {
+        status: 413,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (typeof targetLanguage !== 'string' || !Object.prototype.hasOwnProperty.call(languageNames, targetLanguage)) {
+      return new Response(JSON.stringify({ error: 'Choose a supported target language.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (!openAIApiKey) {
+      return new Response(JSON.stringify({ error: 'Translation service is not configured.' }), {
+        status: 503,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
-    if (!targetLanguage) {
-      throw new Error('No target language provided');
-    }
-
-    const languageName = languageNames[targetLanguage] || targetLanguage;
+    const languageName = languageNames[targetLanguage];
     console.log('Translating text to:', languageName);
 
     const response = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -63,6 +88,7 @@ serve(async (req) => {
         'Authorization': `Bearer ${openAIApiKey}`,
         'Content-Type': 'application/json',
       },
+      signal: AbortSignal.timeout(45000),
       body: JSON.stringify({
         model: 'gpt-4o-mini',
         messages: [
