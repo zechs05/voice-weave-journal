@@ -17,6 +17,8 @@ function toHex(bytes: Uint8Array): string {
 
 async function hashPin(pin: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
+  const saltBuffer = new ArrayBuffer(salt.byteLength);
+  new Uint8Array(saltBuffer).set(salt);
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(pin),
@@ -25,7 +27,7 @@ async function hashPin(pin: string): Promise<string> {
     ["deriveBits"],
   );
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations: 310_000 },
+    { name: "PBKDF2", hash: "SHA-256", salt: saltBuffer, iterations: 310_000 },
     key,
     256,
   );
@@ -38,7 +40,7 @@ Deno.serve(async (req) => {
 
   const authorization = req.headers.get("Authorization");
   const match = authorization?.match(/^Bearer\s+(\S+)$/i);
-  if (!match) return json({ error: "Unauthorized" }, 401);
+  if (!authorization || !match) return json({ error: "Unauthorized" }, 401);
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -46,7 +48,7 @@ Deno.serve(async (req) => {
   if (!supabaseUrl || !anonKey || !serviceKey) return json({ error: "Service unavailable" }, 503);
 
   const userClient = createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: authorization! } },
+    global: { headers: { Authorization: authorization } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data: claimsData, error: claimsError } = await userClient.auth.getClaims(match[1]);
