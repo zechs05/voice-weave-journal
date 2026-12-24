@@ -32,6 +32,8 @@ jobs:
           cache: npm
       - name: Install dependencies from reconciled lock
         run: npm ci
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
       - name: Run ESLint
         run: npm run lint
       - name: Build production bundle
