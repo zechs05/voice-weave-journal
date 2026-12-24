@@ -88,8 +88,17 @@ async function transcribeWithElevenLabs(binaryAudio: Uint8Array, format: string)
   if (!ELEVENLABS_API_KEY) throw new Error('ELEVENLABS_API_KEY is not configured');
 
   const formData = new FormData();
-  const mimeType = format === "wav" ? "audio/wav" : format === "mp3" ? "audio/mpeg" : "audio/webm";
-  formData.append('file', new Blob([binaryAudio], { type: mimeType }), `audio.${format}`);
+  const mimeType = format === "wav"
+    ? "audio/wav"
+    : format === "mp3"
+      ? "audio/mpeg"
+      : format === "m4a"
+        ? "audio/mp4"
+        : format === "ogg"
+          ? "audio/ogg"
+          : "audio/webm";
+  const audioBuffer = new Uint8Array(binaryAudio).buffer;
+  formData.append('file', new Blob([audioBuffer], { type: mimeType }), `audio.${format}`);
   formData.append('model_id', 'scribe_v2');
   formData.append('language_code', 'swa');
   formData.append('tag_audio_events', 'false');
