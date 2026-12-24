@@ -99,7 +99,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setTimeout(() => {
             checkAdminRole(session.user.id);
             backfillDisplayName(session.user);
-          syncAccountTimezone();
             syncAccountTimezone();
           }, 0);
         } else {
@@ -123,6 +122,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (session?.user) {
           checkAdminRole(session.user.id);
           backfillDisplayName(session.user);
+          syncAccountTimezone();
         } else {
           setIsAdmin(false);
         }
