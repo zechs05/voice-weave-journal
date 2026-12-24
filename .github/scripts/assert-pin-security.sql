@@ -7,24 +7,16 @@ BEGIN
   INSERT INTO auth.users (id) VALUES (test_user)
   ON CONFLICT (id) DO NOTHING;
 
-  SELECT * INTO gate FROM public.check_pin_verification_allowed(test_user);
-  IF NOT gate.allowed THEN
-    RAISE EXCEPTION 'A new PIN account must be allowed to verify';
-  END IF;
-
   FOR attempt IN 1..4 LOOP
-    PERFORM public.record_pin_verification_failure(test_user);
+    SELECT * INTO gate FROM public.check_pin_verification_allowed(test_user);
+    IF NOT gate.allowed THEN
+      RAISE EXCEPTION 'The first four PIN attempts must be admitted';
+    END IF;
   END LOOP;
 
   SELECT * INTO gate FROM public.check_pin_verification_allowed(test_user);
-  IF NOT gate.allowed THEN
-    RAISE EXCEPTION 'PIN attempts must not be blocked before the fifth failure';
-  END IF;
-
-  PERFORM public.record_pin_verification_failure(test_user);
-  SELECT * INTO gate FROM public.check_pin_verification_allowed(test_user);
   IF gate.allowed OR gate.retry_after_seconds < 1 THEN
-    RAISE EXCEPTION 'The fifth failed PIN attempt must trigger a short cooldown';
+    RAISE EXCEPTION 'The fifth concurrent-safe PIN attempt must trigger a short cooldown';
   END IF;
 
   PERFORM public.reset_pin_verification_attempts(test_user);
