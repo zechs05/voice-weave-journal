@@ -32,6 +32,8 @@ jobs:
           cache: npm
       - name: Install dependencies from reconciled lock
         run: npm ci
+      - name: Run session race regression tests
+        run: npm run test:security
       - name: Run ESLint
         run: npm run lint
       - name: Build production bundle
