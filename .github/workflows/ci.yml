@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -36,3 +36,54 @@ jobs:
         run: npm run lint
       - name: Build production bundle
         run: npm run build
+
+  major-dependency-migration:
+    if: github.ref == 'refs/heads/security/dependency-major-upgrades'
+    name: Regenerate and test major dependency upgrades
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Regenerate lockfile
+        run: npm install --package-lock-only --ignore-scripts
+      - name: Install exact updated lockfile
+        run: npm ci
+      - name: Apply compatible security updates
+        run: npm audit fix || echo "Some advisories remain after compatible updates."
+      - name: Verify final lockfile
+        run: npm ci
+      - name: Run lint and production build
+        run: |
+          npm run lint
+          npm run build
+      - name: Capture full dependency audit
+        run: npm audit --json > npm-audit-full.json || true
+      - name: Capture production dependency audit
+        run: npm audit --omit=dev --json > npm-audit-production.json || true
+      - name: Commit lockfile and compatibility fixes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Resolve major dependency upgrades"
+            git push origin HEAD:security/dependency-major-upgrades
+          fi
+      - name: Upload audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: major-dependency-audit
+          path: |
+            npm-audit-full.json
+            npm-audit-production.json
+          if-no-files-found: ignore
+          retention-days: 7
