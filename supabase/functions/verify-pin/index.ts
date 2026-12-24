@@ -38,7 +38,7 @@ async function derivePinHash(pin: string, salt: Uint8Array, iterations: number):
     ["deriveBits"],
   );
   const bits = await crypto.subtle.deriveBits(
-    { name: "PBKDF2", hash: "SHA-256", salt, iterations },
+    { name: "PBKDF2", hash: "SHA-256", salt: saltBuffer, iterations },
     key,
     256,
   );
