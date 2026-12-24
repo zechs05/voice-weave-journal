@@ -136,7 +136,8 @@ Deno.serve(async (req) => {
       for (let page = 1; page <= 100 && !targetUser; page += 1) {
         const { data, error } = await adminClient.auth.admin.listUsers({ page, perPage: 100 });
         if (error) {
-          console.error("Admin user lookup failed:", error.message);
+          const errorMessage = error instanceof Error ? error.message : String(error);
+          console.error("Admin user lookup failed:", errorMessage);
           return new Response(JSON.stringify({ error: "Unable to look up user" }), {
             status: 502,
             headers: { ...corsHeaders, "Content-Type": "application/json" },
