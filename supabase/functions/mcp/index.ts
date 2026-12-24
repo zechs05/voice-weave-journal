@@ -65,9 +65,9 @@ const list_entries_default = defineTool({
   description: "List the signed-in user's journal entries, most recent first. Optionally filter by mood or a date range.",
   inputSchema: {
     limit: z.number().int().min(1).max(50).optional().describe("Maximum entries to return (default 10)."),
-    mood: z.string().optional().describe("Filter by mood, e.g. happy, good, fine, sad, unhappy."),
-    since: z.string().optional().describe("ISO date/time; only entries created after this."),
-    until: z.string().optional().describe("ISO date/time; only entries created before this.")
+    mood: z.enum(["happy", "good", "fine", "sad", "unhappy"]).optional().describe("Filter by mood, e.g. happy, good, fine, sad, unhappy."),
+    since: z.string().datetime().optional().describe("ISO date/time; only entries created after this."),
+    until: z.string().datetime().optional().describe("ISO date/time; only entries created before this.")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ limit, mood, since, until }, ctx) => {
@@ -131,10 +131,10 @@ const create_entry_default = defineTool3({
   title: "Create journal entry",
   description: "Create a new text journal entry for the signed-in user.",
   inputSchema: {
-    text: z3.string().trim().min(1).describe("The journal entry body text."),
-    title: z3.string().trim().min(1).optional().describe("Optional title for the entry."),
+    text: z3.string().trim().min(1).max(10000).describe("The journal entry body text."),
+    title: z3.string().trim().min(1).max(200).optional().describe("Optional title for the entry."),
     mood: z3.enum(["happy", "good", "fine", "sad", "unhappy"]).optional().describe("Optional mood for the entry."),
-    language: z3.string().optional().describe("Optional language code of the text, e.g. en, ar, fr.")
+    language: z3.string().max(32).optional().describe("Optional language code of the text, e.g. en, ar, fr.")
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   handler: async ({ text, title, mood, language }, ctx) => {
@@ -166,7 +166,7 @@ const search_entries_default = defineTool4({
   title: "Search journal entries",
   description: "Full-text style search over the signed-in user's journal entry titles and text.",
   inputSchema: {
-    query: z4.string().trim().min(1).describe("Text to search for."),
+    query: z4.string().trim().min(1).max(200).describe("Text to search for."),
     limit: z4.number().int().min(1).max(50).optional().describe("Maximum results (default 10).")
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },

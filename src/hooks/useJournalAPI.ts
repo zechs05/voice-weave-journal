@@ -4,10 +4,16 @@ import { getLanguageName, type AppLanguage } from "@/contexts/LanguageContext";
 
 export const useJournalAPI = (appLanguage?: AppLanguage) => {
   const langName = getLanguageName(appLanguage || "en");
+
+  const requireCurrentUser = async () => {
+    const { data: { user }, error } = await supabase.auth.getUser();
+    if (error || !user) throw new Error("You must be signed in to access journal media.");
+    return user;
+  };
   const transcribeAudio = async (
     audioBlob: Blob,
     languageOverride?: string
-  ): Promise<{ text: string; detectedLanguage: string | null }> => {
+  ): Promise<{ text: string; detectedLanguage: string | null; reservationId: string }> => {
     // DeepSeek ASR accepts 16-bit PCM WAV or Ogg Opus. Convert iPhone Safari
     // recordings to mono 16 kHz WAV before sending them to the Vercel API.
     const audioContext = new AudioContext();
@@ -74,10 +80,11 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
     reader.readAsDataURL(wavBlob);
     const base64Audio = await base64Promise;
 
-    const data = await callVercelAI<{ text: string; language?: string | null }>("transcribe-audio", {
+    const data = await callVercelAI<{ text: string; language?: string | null; reservationId: string }>("transcribe-audio", {
       body: { audio: base64Audio, format: "wav", languageOverride },
     });
-    return { text: data.text, detectedLanguage: data.language ?? null };
+    if (!data.reservationId) throw new Error("Audio usage reservation was not created. Please try again.");
+    return { text: data.text, detectedLanguage: data.language ?? null, reservationId: data.reservationId };
   };
 
 
@@ -231,8 +238,20 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
 
 
   const uploadPhoto = async (file: File, userId: string): Promise<string> => {
-    const fileExt = file.name.split('.').pop();
-    const fileName = `${userId}/${Date.now()}.${fileExt}`;
+    const user = await requireCurrentUser();
+    if (user.id !== userId) throw new Error("You can only upload photos to your own journal.");
+    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/heic"]);
+    if (!allowedTypes.has(file.type)) throw new Error("Choose a JPG, PNG, WebP, or HEIC image.");
+    if (file.size === 0 || file.size > 10 * 1024 * 1024) {
+      throw new Error("Photo must be smaller than 10 MB.");
+    }
+    const extensionByType: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "image/heic": "heic",
+    };
+    const fileName = `${user.id}/${Date.now()}.${extensionByType[file.type]}`;
     
     const { data, error } = await supabase.storage
       .from('journal-photos')
@@ -259,7 +278,13 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
     timeOfDay?: string | null;
     durationSeconds?: number | null;
     detectedLanguage?: string | null;
+    entryType?: "text" | "audio";
+    usageReservationId?: string | null;
   }) => {
+    const user = await requireCurrentUser();
+    if (user.id !== entry.userId) {
+      throw new Error("You can only save entries to your own journal.");
+    }
 
     const { data, error } = await supabase
       .from('journal_entries')
@@ -277,12 +302,21 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
         time_of_day: entry.timeOfDay ?? null,
         duration_seconds: entry.durationSeconds ?? null,
         detected_language: entry.detectedLanguage ?? null,
+        entry_type: entry.entryType ?? "text",
+        usage_reservation_id: entry.usageReservationId ?? null,
       } as any)
       .select()
       .single();
 
-    if (error) throw new Error(error.message);
-    
+    if (error) {
+      if (entry.usageReservationId) {
+        await supabase.rpc("release_usage_reservation", {
+          p_reservation_id: entry.usageReservationId,
+        });
+      }
+      throw new Error(error.message);
+    }
+
     return data;
   };
 
@@ -299,6 +333,8 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
   };
 
   const getEntries = async (userId: string) => {
+    const user = await requireCurrentUser();
+    if (user.id !== userId) throw new Error("You can only read your own journal entries.");
     const { data, error } = await supabase
       .from('journal_entries')
       .select('*')

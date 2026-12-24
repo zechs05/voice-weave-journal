@@ -8,9 +8,14 @@ const corsHeaders = {
 
 async function requireUser(req: Request) {
   const authHeader = req.headers.get('Authorization');
-  if (!authHeader?.startsWith('Bearer ')) return null;
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!);
-  const { data, error } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''));
+  const bearerMatch = authHeader?.match(/^Bearer\\s+(\\S+)$/i);
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  if (!bearerMatch || !supabaseUrl || !anonKey) return null;
+  const supabase = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await supabase.auth.getUser(bearerMatch[1]);
   if (error || !data?.user) return null;
   return data.user;
 }
@@ -43,6 +48,7 @@ async function generateWithElevenLabs(text: string, voiceId: string): Promise<Ui
     `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`,
     {
       method: 'POST',
+      signal: AbortSignal.timeout(45_000),
       headers: {
         'xi-api-key': elevenLabsApiKey,
         'Content-Type': 'application/json',
@@ -81,6 +87,7 @@ async function generateWithCartesia(text: string, language: string): Promise<Uin
 
   const response = await fetch('https://api.cartesia.ai/tts/bytes', {
     method: 'POST',
+    signal: AbortSignal.timeout(45_000),
     headers: {
       'X-API-Key': cartesiaApiKey,
       'Cartesia-Version': '2024-06-10',
@@ -119,6 +126,12 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json', Allow: 'POST, OPTIONS' },
+    });
+  }
 
   const user = await requireUser(req);
   if (!user) {
@@ -126,8 +139,57 @@ serve(async (req) => {
   }
 
   try {
-    const { text, entryId, textType, language, gender } = await req.json();
-    if (!text) throw new Error('No text provided');
+    const body = await req.json().catch(() => null);
+    const text = typeof body?.text === 'string' ? body.text.trim() : '';
+    const entryId = body?.entryId;
+    const textType = body?.textType;
+    const language = body?.language;
+    const gender = body?.gender;
+    if (!text || text.length > 5000) {
+      return new Response(JSON.stringify({ error: 'Text must contain between 1 and 5000 characters' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (language !== undefined && (typeof language !== 'string' || !/^(en|fr)(-[a-z0-9]+)*$/i.test(language))) {
+      return new Response(JSON.stringify({ error: 'Unsupported language' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (gender !== undefined && !['male', 'female'].includes(gender)) {
+      return new Response(JSON.stringify({ error: 'Unsupported voice preference' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (entryId !== undefined && (typeof entryId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(entryId))) {
+      return new Response(JSON.stringify({ error: 'Invalid journal entry ID' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    // Verify journal ownership before making paid provider requests.
+    if (entryId) {
+      const supabaseUrl = Deno.env.get('SUPABASE_URL');
+      const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+      if (!supabaseUrl || !supabaseServiceKey) {
+        return new Response(JSON.stringify({ error: 'Service temporarily unavailable' }), {
+          status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const ownerClient = createClient(supabaseUrl, supabaseServiceKey);
+      const { data: entryRow, error: ownerError } = await ownerClient
+        .from('journal_entries').select('id,user_id').eq('id', entryId).maybeSingle();
+      if (ownerError) {
+        console.error('Journal ownership lookup failed:', ownerError.message);
+        return new Response(JSON.stringify({ error: 'Unable to verify journal entry access' }), {
+          status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      if (!entryRow || entryRow.user_id !== user.id) {
+        return new Response(JSON.stringify({ error: 'Journal entry not found' }), {
+          status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+    }
 
     // Use a standard AI voice based on language and account preference.
     const effectiveVoiceId = pickDefaultVoiceId(language || 'en', gender || 'male');
@@ -139,6 +201,12 @@ serve(async (req) => {
     } catch (elevenLabsError) {
       console.warn('ElevenLabs failed, switching to Cartesia fallback:', elevenLabsError);
       audioBytes = await generateWithCartesia(text, language || 'en');
+    }
+
+    if (audioBytes.byteLength > 15 * 1024 * 1024) {
+      return new Response(JSON.stringify({ error: 'Generated audio exceeds the allowed size' }), {
+        status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     // If entryId provided, cache to storage and update DB (verify ownership first)
@@ -189,7 +257,8 @@ serve(async (req) => {
     }
 
     const { encode: base64Encode } = await import("https://deno.land/std@0.168.0/encoding/base64.ts");
-    const base64Audio = base64Encode(audioBytes);
+    const base64Buffer = new Uint8Array(audioBytes).buffer;
+    const base64Audio = base64Encode(base64Buffer);
 
     return new Response(
       JSON.stringify({ audioContent: base64Audio }),

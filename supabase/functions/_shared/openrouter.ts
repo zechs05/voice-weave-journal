@@ -4,7 +4,14 @@ export const DEFAULT_TRANSCRIPTION_MODEL = "qwen/qwen-audio-3.1-asr-flash";
 export const DEFAULT_TEXT_MODEL = "qwen/qwen4-35b-a3b";
 
 export function getServiceClient() {
-  return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceRoleKey) {
+    throw new Error("Supabase service configuration is missing");
+  }
+  return createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 }
 
 export async function getUser(req: Request) {
@@ -18,7 +25,13 @@ export async function getUser(req: Request) {
 export async function requireAdmin(req: Request) {
   const user = await getUser(req);
   if (!user) return null;
-  const { data } = await getServiceClient().from("user_roles").select("role").eq("user_id", user.id).eq("role", "admin").maybeSingle();
+  const { data, error } = await getServiceClient()
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", user.id)
+    .eq("role", "admin")
+    .maybeSingle();
+  if (error) throw new Error("Unable to verify administrator permissions");
   return data ? user : null;
 }
 
@@ -43,8 +56,15 @@ export async function decryptSecret(ciphertext: string, ivValue: string) {
 }
 
 export async function getOpenRouterSettings() {
-  const { data, error } = await getServiceClient().from("ai_provider_settings").select("*").eq("id", 1).maybeSingle();
-  if (error || !data?.api_key_ciphertext || !data?.api_key_iv) throw new Error("OpenRouter is not configured. Ask your administrator to add the API key in Settings.");
+  const { data, error } = await getServiceClient()
+    .from("ai_provider_settings")
+    .select("api_key_ciphertext,api_key_iv,transcription_model,text_model")
+    .eq("id", 1)
+    .maybeSingle();
+  if (error) throw new Error("Unable to load AI provider settings");
+  if (!data?.api_key_ciphertext || !data?.api_key_iv) {
+    throw new Error("OpenRouter is not configured. Ask your administrator to add the API key in Settings.");
+  }
   return {
     apiKey: await decryptSecret(data.api_key_ciphertext, data.api_key_iv),
     transcriptionModel: data.transcription_model || DEFAULT_TRANSCRIPTION_MODEL,

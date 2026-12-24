@@ -60,8 +60,16 @@ Deno.serve(async (req) => {
       .eq("id", userId)
       .single();
 
-    if (profileErr || !profile?.pin_hash) {
-      // No PIN set — treat as success so the app can unlock
+    if (profileErr) {
+      console.error("verify-pin profile lookup failed", profileErr);
+      return new Response(JSON.stringify({ error: "Unable to verify PIN status" }), {
+        status: 503,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    if (!profile?.pin_hash) {
+      // No PIN is configured for this account.
       return new Response(JSON.stringify({ ok: true, hasPin: false }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });

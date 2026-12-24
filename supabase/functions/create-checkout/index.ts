@@ -1,6 +1,6 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import Stripe from "https://esm.sh/stripe@18.5.0";
-import { createClient } from "npm:@supabase/supabase-js@2.57.2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -16,11 +16,22 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405, headers: { ...corsHeaders, "Content-Type": "application/json", Allow: "POST, OPTIONS" },
+    });
+  }
 
-  const supabaseClient = createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_ANON_KEY") ?? ""
-  );
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!supabaseUrl || !supabaseAnonKey) {
+    return new Response(JSON.stringify({ error: "Service temporarily unavailable" }), {
+      status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+  const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
 
   try {
     logStep("Function started");
@@ -28,11 +39,46 @@ serve(async (req) => {
     const stripeKey = Deno.env.get("STRIPE_SECRET_KEY");
     if (!stripeKey) throw new Error("STRIPE_SECRET_KEY is not set");
 
-    const authHeader = req.headers.get("Authorization")!;
-    const token = authHeader.replace("Bearer ", "");
-    const { data } = await supabaseClient.auth.getUser(token);
-    const user = data.user;
-    if (!user?.email) throw new Error("User not authenticated or email not available");
+    const authHeader = req.headers.get("Authorization");
+    const bearerMatch = authHeader?.match(/^Bearer\\s+(\\S+)$/i);
+    if (!bearerMatch) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const { data, error: authError } = await supabaseClient.auth.getUser(bearerMatch[1]);
+    const user = data?.user;
+    if (authError || !user?.email) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const configuredAppUrl = Deno.env.get("APP_URL");
+    let appOrigin: string;
+    try {
+      if (!configuredAppUrl) throw new Error("APP_URL is required");
+      const parsedAppUrl = new URL(configuredAppUrl);
+      if (parsedAppUrl.protocol !== "https:" && parsedAppUrl.hostname !== "localhost") {
+        throw new Error("APP_URL must use HTTPS");
+      }
+      appOrigin = parsedAppUrl.origin;
+    } catch {
+      console.error("Checkout redirect origin is not configured safely.");
+      return new Response(JSON.stringify({ error: "Billing is not configured" }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const requestOrigin = req.headers.get("origin");
+    if (requestOrigin) {
+      try {
+        if (new URL(requestOrigin).origin !== appOrigin) throw new Error("Origin mismatch");
+      } catch {
+        return new Response(JSON.stringify({ error: "Origin not allowed" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
     logStep("User authenticated", { userId: user.id, email: user.email });
 
     const { lookupKey } = await req.json();
@@ -66,8 +112,8 @@ serve(async (req) => {
       customer_email: customerId ? undefined : user.email,
       line_items: [{ price: selectedPrice.id, quantity: 1 }],
       mode: "subscription",
-      success_url: `${req.headers.get("origin")}/settings?checkout=success`,
-      cancel_url: `${req.headers.get("origin")}/pricing?checkout=cancelled`,
+      success_url: `${appOrigin}/settings?checkout=success`,
+      cancel_url: `${appOrigin}/pricing?checkout=cancelled`,
     });
 
     logStep("Checkout session created", { sessionId: session.id });

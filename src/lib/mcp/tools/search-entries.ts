@@ -7,7 +7,7 @@ export default defineTool({
   title: "Search journal entries",
   description: "Full-text style search over the signed-in user's journal entry titles and text.",
   inputSchema: {
-    query: z.string().trim().min(1).describe("Text to search for."),
+    query: z.string().trim().min(1).max(200).describe("Text to search for."),
     limit: z.number().int().min(1).max(50).optional().describe("Maximum results (default 10)."),
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },

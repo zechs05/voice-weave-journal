@@ -26,6 +26,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { supabase } from "@/integrations/supabase/client";
+import { getAvatarSignedUrl } from "@/lib/avatarStorage";
 
 const SectionCard = ({
   title,
@@ -128,7 +129,7 @@ const SettingsPage = () => {
         .single();
       if (data) {
         setDisplayName(data.display_name || "");
-        setAvatarUrl(data.avatar_url || null);
+        setAvatarUrl(await getAvatarSignedUrl(data.avatar_url || null));
       }
     })();
   }, [user]);

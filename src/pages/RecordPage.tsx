@@ -41,6 +41,8 @@ const RecordPage = () => {
   const [isGeneratingTitle, setIsGeneratingTitle] = useState(false);
   const [transcription, setTranscription] = useState("");
   const [detectedLanguage, setDetectedLanguage] = useState<string | null>(null);
+  const [audioReservationId, setAudioReservationId] = useState<string | null>(null);
+  const [isAudioEntry, setIsAudioEntry] = useState(false);
   const [spokenLanguage, setSpokenLanguage] = useState<string>("auto");
   const [enhancedText, setEnhancedText] = useState("");
   const [entryTitle, setEntryTitle] = useState("");
@@ -154,9 +156,11 @@ const RecordPage = () => {
         // Transcribe
         setIsProcessing(true);
         try {
-          const { text, detectedLanguage } = await api.transcribeAudio(audioBlob, spokenLanguage);
+          const { text, detectedLanguage, reservationId } = await api.transcribeAudio(audioBlob, spokenLanguage);
           setTranscription(text);
           setDetectedLanguage(detectedLanguage);
+          setAudioReservationId(reservationId);
+          setIsAudioEntry(true);
           // Auto-detect mood from transcription
           try {
             const detectedMood = await api.detectMood(text);
@@ -335,6 +339,8 @@ const RecordPage = () => {
         timeOfDay: ctx.time_of_day,
         durationSeconds: recordingDuration > 0 ? recordingDuration : null,
         detectedLanguage: detectedLanguage,
+        entryType: isAudioEntry ? "audio" : "text",
+        usageReservationId: audioReservationId,
       });
 
       // Upload photos and save media references
