@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { ArrowLeft, Lock, Shield, Fingerprint, ScanFace } from "lucide-react";
+import { ArrowLeft, Lock, Shield, ScanFace } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -16,7 +16,6 @@ const SecuritySettingsPage = () => {
   const { user } = useAuth();
   
   const [pinEnabled, setPinEnabled] = useState(false);
-  const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [isSettingPin, setIsSettingPin] = useState(false);
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
@@ -33,8 +32,8 @@ const SecuritySettingsPage = () => {
         if (error) throw error;
         setPinEnabled(!!data);
 
-        const bioPref = localStorage.getItem(`biometric_enabled_${user.id}`);
-        setBiometricEnabled(bioPref === 'true');
+        // Biometric unlock remains disabled until server-verified WebAuthn is available.
+        localStorage.removeItem(`biometric_enabled_${user.id}`);
       } catch (error) {
         console.error('Error checking PIN status:', error);
       } finally {
@@ -167,74 +166,12 @@ const SecuritySettingsPage = () => {
     }
   };
 
-  const handleToggleBiometric = async (enabled: boolean) => {
-    if (!user) return;
-
-    if (enabled) {
-      // Test if biometric is available
-      try {
-        if (!window.PublicKeyCredential) {
-          toast({
-            title: "Not Supported",
-            description: "Biometric authentication is not available on this device.",
-            variant: "destructive",
-          });
-          return;
-        }
-
-        const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
-        if (!available) {
-          toast({
-            title: "Not Available",
-            description: "No biometric sensor detected on this device.",
-            variant: "destructive",
-          });
-          return;
-        }
-
-        // Register a credential for biometric
-        const credential = await navigator.credentials.create({
-          publicKey: {
-            challenge: crypto.getRandomValues(new Uint8Array(32)),
-            rp: { name: "Soul Journal", id: window.location.hostname },
-            user: {
-              id: new TextEncoder().encode(user.id),
-              name: user.email || "user",
-              displayName: user.user_metadata?.display_name || "User",
-            },
-            pubKeyCredParams: [{ alg: -7, type: "public-key" }],
-            authenticatorSelection: {
-              authenticatorAttachment: "platform",
-              userVerification: "required",
-            },
-            timeout: 60000,
-          },
-        });
-
-        if (credential) {
-          localStorage.setItem(`biometric_enabled_${user.id}`, 'true');
-          setBiometricEnabled(true);
-          toast({
-            title: "Biometric Enabled 🔐",
-            description: "You can now unlock with Face ID or Fingerprint.",
-          });
-        }
-      } catch (err) {
-        console.error("Biometric setup failed:", err);
-        toast({
-          title: "Setup Failed",
-          description: "Could not set up biometric authentication.",
-          variant: "destructive",
-        });
-      }
-    } else {
-      localStorage.removeItem(`biometric_enabled_${user.id}`);
-      setBiometricEnabled(false);
-      toast({
-        title: "Biometric Disabled",
-        description: "Biometric unlock has been turned off.",
-      });
-    }
+  const handleToggleBiometric = () => {
+    toast({
+      title: "Biometric unlock unavailable",
+      description: "Biometric unlock is temporarily disabled until server-verified WebAuthn is implemented.",
+      variant: "destructive",
+    });
   };
 
   const numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "delete"];
@@ -338,18 +275,18 @@ const SecuritySettingsPage = () => {
                 <div className="flex-1">
                   <h3 className="font-medium text-foreground">Biometric Unlock</h3>
                   <p className="text-sm text-muted-foreground">
-                    Use Face ID or Fingerprint
+                    Biometric unlock temporarily unavailable
                   </p>
                 </div>
                 <Switch
-                  checked={biometricEnabled}
+                  checked={false}
                   onCheckedChange={handleToggleBiometric}
-                  disabled={!pinEnabled}
+                  disabled
                 />
               </div>
               {!pinEnabled && (
                 <p className="text-xs text-muted-foreground mt-3 ml-16">
-                  Enable PIN lock first to use biometric unlock
+                  Biometric unlock will return after secure server verification is implemented.
                 </p>
               )}
             </div>
