@@ -7,13 +7,13 @@ export default defineTool({
   title: "Create journal entry",
   description: "Create a new text journal entry for the signed-in user.",
   inputSchema: {
-    text: z.string().trim().min(1).describe("The journal entry body text."),
-    title: z.string().trim().min(1).optional().describe("Optional title for the entry."),
+    text: z.string().trim().min(1).max(10000).describe("The journal entry body text."),
+    title: z.string().trim().min(1).max(200).optional().describe("Optional title for the entry."),
     mood: z
       .enum(["happy", "good", "fine", "sad", "unhappy"])
       .optional()
       .describe("Optional mood for the entry."),
-    language: z.string().optional().describe("Optional language code of the text, e.g. en, ar, fr."),
+    language: z.string().max(32).optional().describe("Optional language code of the text, e.g. en, ar, fr."),
   },
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
   handler: async ({ text, title, mood, language }, ctx) => {
