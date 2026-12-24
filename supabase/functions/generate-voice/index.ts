@@ -228,7 +228,7 @@ serve(async (req) => {
         } else {
 
         const suffix = textType === 'reflection' ? '_reflection' : '';
-        const storagePath = `voice-cache/${entryId}${suffix}.mp3`;
+        const storagePath = `${user.id}/voice-cache/${entryId}${suffix}.mp3`;
 
         const { error: uploadError } = await supabase.storage
           .from('journal-audio')
