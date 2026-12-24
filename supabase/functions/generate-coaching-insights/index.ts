@@ -52,7 +52,7 @@ serve(async (req) => {
 
     // Verify caller's JWT
     const authHeader = req.headers.get('Authorization');
-    const bearerMatch = authHeader?.match(/^Bearer\\s+(\\S+)$/i);
+    const bearerMatch = authHeader?.match(/^Bearer\s+(\S+)$/i);
     if (!bearerMatch) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
