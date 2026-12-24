@@ -39,44 +39,12 @@ export const useUsageLimits = (): UsageLimits => {
 
     setLoading(true);
     try {
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-
-      const weekStart = new Date();
-      weekStart.setDate(weekStart.getDate() - weekStart.getDay());
-      weekStart.setHours(0, 0, 0, 0);
-
-      const monthStart = new Date();
-      monthStart.setDate(1);
-      monthStart.setHours(0, 0, 0, 0);
-
-      const [textRes, audioRes, coachingRes] = await Promise.all([
-        supabase
-          .from("journal_entries")
-          .select("*", { count: "exact", head: true })
-          .eq("user_id", user.id)
-          .is("audio_url", null)
-          .gte("created_at", todayStart.toISOString()),
-        supabase
-          .from("journal_entries")
-          .select("*", { count: "exact", head: true })
-          .eq("user_id", user.id)
-          .not("audio_url", "is", null)
-          .gte("created_at", weekStart.toISOString()),
-        supabase
-          .from("coaching_insights")
-          .select("*", { count: "exact", head: true })
-          .eq("user_id", user.id)
-          .gte("created_at", monthStart.toISOString()),
-      ]);
-
-      const queryError = textRes.error || audioRes.error || coachingRes.error;
-      if (queryError) throw queryError;
-
+      const { data, error } = await supabase.rpc("get_usage_summary");
+      if (error) throw error;
       if (requestId !== requestIdRef.current) return;
-      setTextEntriesToday(textRes.count ?? 0);
-      setAudioEntriesThisWeek(audioRes.count ?? 0);
-      setCoachingCallsThisMonth(coachingRes.count ?? 0);
+      setTextEntriesToday(Number(data?.textEntriesToday ?? 0));
+      setAudioEntriesThisWeek(Number(data?.audioEntriesThisWeek ?? 0));
+      setCoachingCallsThisMonth(Number(data?.coachingCallsThisMonth ?? 0));
     } catch (error) {
       console.error("Error fetching usage limits:", error);
       if (requestId === requestIdRef.current) {
