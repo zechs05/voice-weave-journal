@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback, useRef, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, useCallback, useRef, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -72,11 +72,11 @@ export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
   });
   const requestGeneration = useRef(0);
   const activeUserId = useRef<string | null>(user?.id ?? null);
-  const renderedUserId = user?.id ?? null;
-  if (activeUserId.current !== renderedUserId) {
-    activeUserId.current = renderedUserId;
+
+  useLayoutEffect(() => {
+    activeUserId.current = user?.id ?? null;
     requestGeneration.current += 1;
-  }
+  }, [user?.id]);
 
   const checkSubscription = useCallback(async () => {
     const requestId = ++requestGeneration.current;
@@ -126,8 +126,6 @@ export const SubscriptionProvider = ({ children }: { children: ReactNode }) => {
   }, [session?.access_token, user?.id]);
 
   useEffect(() => {
-    requestGeneration.current += 1;
-
     if (!user) {
       setState({ ...EMPTY_SUBSCRIPTION });
       return;
