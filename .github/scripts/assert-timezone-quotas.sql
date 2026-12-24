@@ -283,3 +283,113 @@ BEGIN
   END IF;
 END
 $$;
+
+
+-- Verify reservation ownership, audio commit, expiry checks, and immutable classification.
+DO $$
+DECLARE
+  owner_user uuid := 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+  other_user uuid := 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+  reservation_id uuid;
+  expired_id uuid;
+  entry_id uuid;
+  rpc_result boolean;
+  blocked boolean;
+  saved_timezone text;
+  saved_period date;
+  reservation_status text;
+BEGIN
+  INSERT INTO auth.users (id) VALUES (owner_user), (other_user)
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO public.profiles (id) VALUES (owner_user), (other_user)
+  ON CONFLICT (id) DO NOTHING;
+
+  PERFORM set_config('request.jwt.claim.sub', owner_user::text, true);
+  PERFORM public.set_account_timezone('UTC');
+  reservation_id := (public.reserve_usage('audio')->>'reservation_id')::uuid;
+
+  -- Another account cannot finalize or release the owner's reservation.
+  PERFORM set_config('request.jwt.claim.sub', other_user::text, true);
+  rpc_result := public.finalize_usage_reservation(reservation_id);
+  IF rpc_result IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Another account finalized a usage reservation';
+  END IF;
+  rpc_result := public.release_usage_reservation(reservation_id);
+  IF rpc_result IS DISTINCT FROM false THEN
+    RAISE EXCEPTION 'Another account released a usage reservation';
+  END IF;
+
+  -- A different user's journal entry cannot consume the owner's reservation.
+  blocked := false;
+  BEGIN
+    INSERT INTO public.journal_entries (user_id, title, enhanced_text, entry_type, usage_reservation_id)
+    VALUES (other_user, 'Cross-account audio', 'Test content', 'audio', reservation_id);
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'A journal entry consumed another account reservation';
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub', owner_user::text, true);
+  SELECT timezone_name, period_start INTO saved_timezone, saved_period
+  FROM public.usage_reservations WHERE id = reservation_id;
+
+  INSERT INTO public.journal_entries (user_id, title, enhanced_text, entry_type, usage_reservation_id)
+  VALUES (owner_user, 'Valid audio entry', 'Test transcription', 'audio', reservation_id)
+  RETURNING id INTO entry_id;
+
+  SELECT status INTO reservation_status
+  FROM public.usage_reservations WHERE id = reservation_id;
+  IF reservation_status <> 'committed' THEN
+    RAISE EXCEPTION 'Saving an audio entry did not commit its reservation';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.journal_entries
+    WHERE id = entry_id
+      AND usage_timezone = saved_timezone
+      AND usage_period_start = saved_period
+  ) THEN
+    RAISE EXCEPTION 'Audio entry did not retain its reservation time zone and quota period';
+  END IF;
+
+  -- Clients cannot change the quota classification after insertion.
+  blocked := false;
+  BEGIN
+    UPDATE public.journal_entries SET entry_type = 'text' WHERE id = entry_id;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Journal entry type was mutable after insert';
+  END IF;
+
+  blocked := false;
+  BEGIN
+    UPDATE public.journal_entries SET usage_period_start = DATE '2000-01-01' WHERE id = entry_id;
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Journal usage period was mutable after insert';
+  END IF;
+
+  -- An expired reservation cannot be used to save a new audio entry.
+  INSERT INTO public.usage_reservations
+    (user_id, usage_kind, period_start, timezone_name, status, expires_at)
+  VALUES (owner_user, 'audio', DATE '2026-12-21', 'UTC', 'reserved', now() - interval '1 minute')
+  RETURNING id INTO expired_id;
+
+  blocked := false;
+  BEGIN
+    INSERT INTO public.journal_entries (user_id, title, enhanced_text, entry_type, usage_reservation_id)
+    VALUES (owner_user, 'Expired audio reservation', 'Test transcription', 'audio', expired_id);
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Expired audio reservation was accepted';
+  END IF;
+END
+$$;
