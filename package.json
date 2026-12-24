@@ -8,7 +8,8 @@
     "build": "vite build",
     "build:dev": "vite build --mode development",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:security": "node --experimental-strip-types --test .github/scripts/session-request-guard.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.2.0",
