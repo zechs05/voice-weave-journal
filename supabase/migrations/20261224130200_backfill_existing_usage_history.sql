@@ -24,16 +24,23 @@ WHERE je.audio_url IS NOT NULL
 
 -- Coaching previously stored four insight rows per refresh. Rows generated in
 -- the same minute are treated as one historical coaching request.
+WITH grouped_refreshes AS (
+  SELECT
+    ci.user_id,
+    date_trunc('minute', ci.created_at) AS refresh_minute,
+    max(ci.created_at) AS latest_created_at
+  FROM public.coaching_insights ci
+  GROUP BY ci.user_id, date_trunc('minute', ci.created_at)
+)
 INSERT INTO public.usage_reservations
   (user_id, usage_kind, period_start, status, expires_at, committed_at, created_at)
 SELECT
-  ci.user_id,
+  gr.user_id,
   'coaching',
-  date_trunc('month', ci.created_at AT TIME ZONE 'UTC')::date,
+  date_trunc('month', gr.refresh_minute AT TIME ZONE 'UTC')::date,
   'committed',
-  max(ci.created_at),
-  max(ci.created_at),
-  date_trunc('minute', ci.created_at)
-FROM public.coaching_insights ci
-GROUP BY ci.user_id, date_trunc('minute', ci.created_at)
+  gr.latest_created_at,
+  gr.latest_created_at,
+  gr.refresh_minute
+FROM grouped_refreshes gr
 ON CONFLICT DO NOTHING;
