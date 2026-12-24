@@ -135,8 +135,6 @@ Deno.serve(async (req) => {
 
     const result = await verifyStoredPin(pin, userId, profile.pin_hash as string);
     if (!result.ok) {
-      const { error } = await admin.rpc("record_pin_verification_failure", { p_user_id: userId });
-      if (error) console.error("verify-pin failed to record attempt", error);
       return json({ ok: false, hasPin: true }, 401);
     }
 
