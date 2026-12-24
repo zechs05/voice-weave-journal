@@ -58,12 +58,27 @@ serve(async (req) => {
     }
     const authClient = createClient(supabaseUrl, supabaseAnonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
+      global: { headers: { Authorization: authHeader } },
     });
     const { data: userData, error: authErr } = await authClient.auth.getUser(bearerMatch[1]);
     if (authErr || !userData?.user) {
       return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
     const userId = userData.user.id;
+
+    const { data: usageReservation, error: usageReservationError } = await authClient.rpc("reserve_usage", { p_kind: "coaching" });
+    if (usageReservationError) {
+      console.error("Coaching usage reservation failed:", usageReservationError.message);
+      return new Response(JSON.stringify({ error: "Unable to verify coaching usage." }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (!usageReservation?.allowed || !usageReservation?.reservation_id) {
+      return new Response(JSON.stringify({ error: "Free plan allows 10 AI coaching requests per month. Upgrade to continue." }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    const usageReservationId = usageReservation.reservation_id as string;
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
@@ -116,6 +131,7 @@ serve(async (req) => {
     }
 
     if (!entries || entries.length === 0) {
+      await authClient.rpc("release_usage_reservation", { p_reservation_id: usageReservationId });
       return new Response(
         JSON.stringify({ message: 'No recent entries to analyze', insightsCount: 0 }),
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -322,6 +338,16 @@ Return ONLY valid JSON, no markdown or explanations.`;
         JSON.stringify({ error: 'Failed to save insights' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
+    }
+
+    const { data: usageCommitted, error: usageCommitError } = await authClient.rpc("finalize_usage_reservation", {
+      p_reservation_id: usageReservationId,
+    });
+    if (usageCommitError || usageCommitted !== true) {
+      console.error("Coaching usage commit failed:", usageCommitError?.message);
+      return new Response(JSON.stringify({ error: "Usage confirmation failed. Refresh before retrying." }), {
+        status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     console.log(`Generated ${insightsToInsert.length} insights for user ${userId}`);
