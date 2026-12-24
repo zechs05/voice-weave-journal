@@ -5,7 +5,6 @@ import {
   Palette,
   Moon,
   Type,
-  Mic,
   Download,
   LogOut,
   Crown,
@@ -180,7 +179,6 @@ const SettingsPage = () => {
               <IconTile icon={User} label={t("settings.profile")} onClick={() => navigate("/settings/profile")} />
               <IconTile icon={CreditCard} label={t("settings.manageSubscription")} onClick={() => navigate("/pricing")} />
               <IconTile icon={Shield} label={t("settings.security")} onClick={() => navigate("/settings/security")} />
-              <IconTile icon={Mic} label={t("settings.voice")} onClick={() => navigate("/settings/voice")} />
             </div>
           </SectionCard>
         </motion.div>

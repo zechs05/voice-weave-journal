@@ -95,12 +95,13 @@ serve(async (req) => {
     if (hasActiveSub) {
       const subscription = subscriptions.data[0];
       subscriptionEnd = new Date(subscription.current_period_end * 1000).toISOString();
-      const priceId = subscription.items.data[0].price.id;
+      const price = subscription.items.data[0].price;
+      const priceId = price.id;
       
       // Determine plan type from price ID
-      if (priceId === "price_1T8kWjCkL5ed5EgT3vQutx72") {
+      if (price.lookup_key === "soul_journal_premium_monthly" || priceId === "price_1T8kWjCkL5ed5EgT3vQutx72") {
         planType = "monthly";
-      } else if (priceId === "price_1T8kXACkL5ed5EgTzKtnTnEz") {
+      } else if (price.lookup_key === "soul_journal_premium_yearly" || priceId === "price_1T8kXACkL5ed5EgTzKtnTnEz") {
         planType = "yearly";
       } else {
         planType = "unknown";

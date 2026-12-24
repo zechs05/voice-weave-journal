@@ -73,7 +73,7 @@ const CalendarPage = () => {
         if (error) throw error;
 
         const entryIds = entries?.map(e => e.id) || [];
-        let mediaCounts: Record<string, number> = {};
+        const mediaCounts: Record<string, number> = {};
         
         if (entryIds.length > 0) {
           const { data: media } = await supabase

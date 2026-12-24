@@ -144,7 +144,7 @@ const BookBuilderPage = () => {
         .eq("entry_id", sample.id)
         .eq("media_type", "photo");
 
-      let photoUrls: string[] = [];
+      const photoUrls: string[] = [];
       if (mediaData && mediaData.length > 0) {
         for (const m of mediaData) {
           const { data: urlData } = await supabase.storage

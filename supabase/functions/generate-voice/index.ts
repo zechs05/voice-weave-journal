@@ -126,13 +126,11 @@ serve(async (req) => {
   }
 
   try {
-    const { text, voiceId, entryId, textType, language, gender } = await req.json();
+    const { text, entryId, textType, language, gender } = await req.json();
     if (!text) throw new Error('No text provided');
 
-    // Determine the voice to use:
-    // 1. User's cloned voice (voiceId) takes priority
-    // 2. Otherwise pick gender+language default
-    const effectiveVoiceId = voiceId || pickDefaultVoiceId(language || 'en', gender || 'male');
+    // Use a standard AI voice based on language and account preference.
+    const effectiveVoiceId = pickDefaultVoiceId(language || 'en', gender || 'male');
 
     // Generate audio bytes
     let audioBytes: Uint8Array;

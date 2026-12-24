@@ -13,6 +13,7 @@ export const validateCanonicalPath = (
     value !== value.trim() ||
     !value.startsWith("/") ||
     value.startsWith("//") ||
+    // eslint-disable-next-line no-control-regex
     /[\\\\\u0000-\u001F\u007F]/.test(value)
   ) {
     return null;
@@ -33,6 +34,7 @@ export const validateCanonicalPath = (
           segment === ".." ||
           segment.includes("/") ||
           segment.includes("\\\\") ||
+    // eslint-disable-next-line no-control-regex
           /[\u0000-\u001F\u007F]/.test(segment)
       )
     ) {

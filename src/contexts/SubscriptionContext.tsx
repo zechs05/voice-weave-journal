@@ -5,19 +5,17 @@ import { useAuth } from '@/contexts/AuthContext';
 // Stripe product/price mapping
 export const SUBSCRIPTION_TIERS = {
   monthly: {
-    price_id: "price_1T8kWjCkL5ed5EgT3vQutx72",
-    product_id: "prod_U6yTqYIPK14mFM",
-    price: 5.99,
+    lookup_key: "soul_journal_premium_monthly",
+    price: 9.99,
     interval: "month" as const,
     label: "Monthly",
   },
   yearly: {
-    price_id: "price_1T8kXACkL5ed5EgTzKtnTnEz",
-    product_id: "prod_U6yUoD1t35lQkz",
-    price: 49.99,
+    lookup_key: "soul_journal_premium_yearly",
+    price: 69.99,
     interval: "year" as const,
     label: "Yearly",
-    effectiveMonthly: 4.17,
+    effectiveMonthly: 5.83,
   },
 } as const;
 
@@ -26,7 +24,6 @@ export const FREE_LIMITS = {
   textEntriesPerDay: 2,
   audioEntriesPerWeek: 1,
   aiCoachingCallsPerMonth: 10,
-  voiceCloning: false,
   detailedInsights: false,
   bookExport: false,
   premiumThemes: false,
@@ -37,7 +34,6 @@ export const PREMIUM_ENTITLEMENTS = {
   textEntriesPerDay: Infinity,
   audioEntriesPerWeek: Infinity,
   aiCoachingCallsPerMonth: Infinity,
-  voiceCloning: true,
   detailedInsights: true,
   bookExport: true,
   premiumThemes: true,

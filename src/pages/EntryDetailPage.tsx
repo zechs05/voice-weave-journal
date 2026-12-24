@@ -178,7 +178,7 @@ const EntryDetailPage = () => {
         textForVoice = await api.translateText(entry.enhanced_text, entry.playback_language);
       }
       
-      const audioUrl = await api.generateVoice(textForVoice, undefined, id, 'entry');
+      const audioUrl = await api.generateVoice(textForVoice, id, 'entry');
       setGeneratedAudioUrl(audioUrl);
     } catch (error) {
       console.error('Error generating voice:', error);
@@ -186,7 +186,7 @@ const EntryDetailPage = () => {
       
       let userMessage = errorMessage;
       if (errorMessage.includes('unusual_activity') || errorMessage.includes('Free Tier')) {
-        userMessage = "ElevenLabs free tier limit reached. Please upgrade your ElevenLabs API key to a paid plan in Settings → Voice to continue using voice playback.";
+        userMessage = "The voice service is temporarily unavailable. Please try again later.";
       }
       
       toast({
@@ -202,7 +202,7 @@ const EntryDetailPage = () => {
   const handleGenerateVoiceForText = async (text: string) => {
     setIsGeneratingVoice(true);
     try {
-      const audioUrl = await api.generateVoice(text, undefined, id, 'reflection');
+      const audioUrl = await api.generateVoice(text, id, 'reflection');
       setGeneratedAudioUrl(audioUrl);
       setTimeout(() => {
         if (audioRef.current) {

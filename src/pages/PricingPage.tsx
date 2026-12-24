@@ -17,11 +17,11 @@ const PricingPage = () => {
   const { isPremium, planType, subscriptionEnd, isManualGrant, checkSubscription } = useSubscription();
   const [loadingPlan, setLoadingPlan] = useState<string | null>(null);
 
-  const handleCheckout = async (priceId: string, plan: string) => {
+  const handleCheckout = async (lookupKey: string, plan: string) => {
     setLoadingPlan(plan);
     try {
       const { data, error } = await supabase.functions.invoke("create-checkout", {
-        body: { priceId },
+        body: { lookupKey },
       });
       if (error) throw error;
       if (data?.url) {
@@ -57,7 +57,8 @@ const PricingPage = () => {
     "Unlimited text & audio entries",
     "Full AI transcription & refinement",
     "Unlimited AI coaching & analysis",
-    "Voice cloning & playback",
+    "Voice recording & transcription",
+    "AI text-to-speech playback",
     "Full insights dashboard & trends",
     "Book/PDF export",
     "All premium themes",
@@ -154,7 +155,7 @@ const PricingPage = () => {
           {!isPremium && (
             <Button
               className="w-full"
-              onClick={() => handleCheckout(SUBSCRIPTION_TIERS.monthly.price_id, "monthly")}
+              onClick={() => handleCheckout(SUBSCRIPTION_TIERS.monthly.lookup_key, "monthly")}
               disabled={loadingPlan === "monthly"}
             >
               {loadingPlan === "monthly" ? t("pricing.loading") : t("pricing.subscribeMonthly")}
@@ -169,9 +170,6 @@ const PricingPage = () => {
           transition={{ delay: 0.3 }}
           className={`glass-card rounded-2xl p-6 relative overflow-hidden ${isPremium && planType === "yearly" ? "border-2 border-primary/50" : "border-2 border-primary/30"}`}
         >
-          <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-xs font-bold px-3 py-1 rounded-bl-xl">
-            {t("pricing.save30")}
-          </div>
           <div className="flex items-center gap-2 mb-1">
             <Sparkles className="w-5 h-5 text-primary" />
             <h3 className="font-semibold text-foreground text-lg">{t("pricing.premiumYearly")}</h3>
@@ -193,7 +191,7 @@ const PricingPage = () => {
           {!isPremium && (
             <Button
               className="w-full"
-              onClick={() => handleCheckout(SUBSCRIPTION_TIERS.yearly.price_id, "yearly")}
+              onClick={() => handleCheckout(SUBSCRIPTION_TIERS.yearly.lookup_key, "yearly")}
               disabled={loadingPlan === "yearly"}
             >
               {loadingPlan === "yearly" ? t("pricing.loading") : t("pricing.subscribeYearly")}
