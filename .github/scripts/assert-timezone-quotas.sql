@@ -79,3 +79,98 @@ BEGIN
   END IF;
 END
 $$;
+
+
+-- Exercise the actual authenticated quota RPCs and time-zone change guard.
+DO $$
+DECLARE
+  test_user uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  audio_result jsonb;
+  second_audio_result jsonb;
+  coaching_result jsonb;
+  blocked boolean;
+  i integer;
+BEGIN
+  INSERT INTO auth.users (id) VALUES (test_user)
+  ON CONFLICT (id) DO NOTHING;
+  INSERT INTO public.profiles (id) VALUES (test_user)
+  ON CONFLICT (id) DO NOTHING;
+
+  PERFORM set_config('request.jwt.claim.sub', test_user::text, true);
+
+  -- Reject non-existent IANA names.
+  blocked := false;
+  BEGIN
+    PERFORM public.set_account_timezone('Mars/Olympus');
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Invalid time zone was accepted';
+  END IF;
+
+  PERFORM public.set_account_timezone('America/New_York');
+
+  -- The first audio reservation uses the saved account zone and local Monday.
+  audio_result := public.reserve_usage('audio');
+  IF audio_result->>'allowed' <> 'true'
+    OR audio_result->>'timezone' <> 'America/New_York'
+    OR audio_result->>'period_start' <> date_trunc('week', now() AT TIME ZONE 'America/New_York')::date::text THEN
+    RAISE EXCEPTION 'Audio reservation did not use the account-local week: %', audio_result;
+  END IF;
+
+  second_audio_result := public.reserve_usage('audio');
+  IF second_audio_result->>'allowed' <> 'false' THEN
+    RAISE EXCEPTION 'Second weekly audio reservation was not blocked: %', second_audio_result;
+  END IF;
+
+  -- A committed or pending reservation prevents switching zones mid-period.
+  blocked := false;
+  BEGIN
+    PERFORM public.set_account_timezone('Asia/Tokyo');
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Time-zone change bypassed an active audio quota';
+  END IF;
+
+  -- Release the test reservation, then confirm a zone change is accepted.
+  PERFORM public.release_usage_reservation((audio_result->>'reservation_id')::uuid);
+  PERFORM public.set_account_timezone('Asia/Tokyo');
+
+  -- The next reservation follows the new zone.
+  audio_result := public.reserve_usage('audio');
+  IF audio_result->>'allowed' <> 'true'
+    OR audio_result->>'timezone' <> 'Asia/Tokyo'
+    OR audio_result->>'period_start' <> date_trunc('week', now() AT TIME ZONE 'Asia/Tokyo')::date::text THEN
+    RAISE EXCEPTION 'Audio reservation did not follow the updated account zone: %', audio_result;
+  END IF;
+
+  -- Enforce the monthly coaching limit with the current account zone.
+  PERFORM public.release_usage_reservation((audio_result->>'reservation_id')::uuid);
+  FOR i IN 1..10 LOOP
+    coaching_result := public.reserve_usage('coaching');
+    IF coaching_result->>'allowed' <> 'true'
+      OR coaching_result->>'timezone' <> 'Asia/Tokyo'
+      OR coaching_result->>'period_start' <> date_trunc('month', now() AT TIME ZONE 'Asia/Tokyo')::date::text THEN
+      RAISE EXCEPTION 'Coaching reservation % failed or used the wrong local month: %', i, coaching_result;
+    END IF;
+  END LOOP;
+
+  coaching_result := public.reserve_usage('coaching');
+  IF coaching_result->>'allowed' <> 'false' THEN
+    RAISE EXCEPTION 'Eleventh monthly coaching reservation was not blocked: %', coaching_result;
+  END IF;
+
+  blocked := false;
+  BEGIN
+    PERFORM public.set_account_timezone('UTC');
+  EXCEPTION WHEN SQLSTATE 'P0001' THEN
+    blocked := true;
+  END;
+  IF NOT blocked THEN
+    RAISE EXCEPTION 'Time-zone change bypassed an active coaching quota';
+  END IF;
+END
+$$;
