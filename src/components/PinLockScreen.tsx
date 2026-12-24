@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Fingerprint, Lock, X } from "lucide-react";
+import { Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +15,6 @@ const PinLockScreen = ({ onUnlock }: PinLockScreenProps) => {
   const [pin, setPin] = useState<string>("");
   const [error, setError] = useState(false);
   const [hasPin, setHasPin] = useState<boolean>(false);
-  const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [verifying, setVerifying] = useState(false);
   const { user } = useAuth();
@@ -30,8 +29,8 @@ const PinLockScreen = ({ onUnlock }: PinLockScreenProps) => {
         const pinSet = !!data;
         setHasPin(pinSet);
 
-        const bioPref = localStorage.getItem(`biometric_enabled_${user.id}`);
-        setBiometricEnabled(bioPref === "true");
+        // Biometric unlock is disabled until server-verified WebAuthn is implemented.
+        localStorage.removeItem(`biometric_enabled_${user.id}`);
 
         if (!pinSet) onUnlock();
       } catch (err) {
@@ -45,13 +44,6 @@ const PinLockScreen = ({ onUnlock }: PinLockScreenProps) => {
     };
     init();
   }, [user, onUnlock]);
-
-  useEffect(() => {
-    if (!loading && hasPin && biometricEnabled) {
-      handleBiometric();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [loading, hasPin, biometricEnabled]);
 
   const verifyPin = async (candidate: string): Promise<boolean> => {
     setVerifying(true);
@@ -96,27 +88,6 @@ const PinLockScreen = ({ onUnlock }: PinLockScreenProps) => {
     setPin((prev) => prev.slice(0, -1));
     setError(false);
   }, []);
-
-  const handleBiometric = useCallback(async () => {
-    try {
-      // Require real WebAuthn support — no insecure fallback.
-      if (!window.PublicKeyCredential) return;
-
-      const credential = await navigator.credentials.get({
-        publicKey: {
-          challenge: crypto.getRandomValues(new Uint8Array(32)),
-          timeout: 60000,
-          userVerification: "required",
-          rpId: window.location.hostname,
-          allowCredentials: [],
-        },
-      } as CredentialRequestOptions);
-
-      if (credential) onUnlock();
-    } catch (err) {
-      console.log("Biometric auth cancelled or failed:", err);
-    }
-  }, [onUnlock]);
 
   const numbers = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "delete"];
 
@@ -210,19 +181,7 @@ const PinLockScreen = ({ onUnlock }: PinLockScreenProps) => {
         ))}
       </div>
 
-      {biometricEnabled && (
-        <motion.button
-          className="flex items-center gap-3 text-muted-foreground hover:text-primary transition-colors"
-          onClick={handleBiometric}
-          whileTap={{ scale: 0.95 }}
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 0.5 }}
-        >
-          <Fingerprint className="w-6 h-6" />
-          <span className="text-sm font-medium">Use Face ID or Fingerprint</span>
-        </motion.button>
-      )}
+}
     </div>
   );
 };
