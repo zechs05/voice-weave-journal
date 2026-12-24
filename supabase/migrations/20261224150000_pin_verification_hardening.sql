@@ -19,45 +19,6 @@ SET search_path = public
 AS $$
 DECLARE
   attempt_row public.pin_verification_attempts%ROWTYPE;
-BEGIN
-  INSERT INTO public.pin_verification_attempts (user_id)
-  VALUES (p_user_id)
-  ON CONFLICT (user_id) DO NOTHING;
-
-  SELECT * INTO attempt_row
-  FROM public.pin_verification_attempts
-  WHERE user_id = p_user_id
-  FOR UPDATE;
-
-  IF attempt_row.window_started_at < now() - interval '10 minutes' THEN
-    UPDATE public.pin_verification_attempts
-    SET window_started_at = now(),
-        failed_attempts = 0,
-        next_allowed_at = now(),
-        updated_at = now()
-    WHERE user_id = p_user_id;
-    RETURN QUERY SELECT true, 0;
-    RETURN;
-  END IF;
-
-  IF attempt_row.next_allowed_at > now() THEN
-    RETURN QUERY
-      SELECT false, GREATEST(1, CEIL(EXTRACT(EPOCH FROM (attempt_row.next_allowed_at - now())))::integer);
-    RETURN;
-  END IF;
-
-  RETURN QUERY SELECT true, 0;
-END;
-$$;
-
-CREATE OR REPLACE FUNCTION public.record_pin_verification_failure(p_user_id uuid)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  attempt_row public.pin_verification_attempts%ROWTYPE;
   next_count integer;
   delay_seconds integer;
 BEGIN
@@ -71,24 +32,42 @@ BEGIN
   FOR UPDATE;
 
   IF attempt_row.window_started_at < now() - interval '10 minutes' THEN
-    attempt_row.failed_attempts := 0;
+    UPDATE public.pin_verification_attempts
+    SET window_started_at = now(),
+        failed_attempts = 1,
+        next_allowed_at = now(),
+        updated_at = now()
+    WHERE user_id = p_user_id;
+    RETURN QUERY SELECT true, 0;
+    RETURN;
   END IF;
 
-  next_count := attempt_row.failed_attempts + 1;
-  delay_seconds := CASE
-    WHEN next_count < 5 THEN 0
-    ELSE LEAST(30, power(2, LEAST(next_count - 4, 5))::integer)
-  END;
+  IF attempt_row.next_allowed_at > now() THEN
+    RETURN QUERY
+      SELECT false, GREATEST(1, CEIL(EXTRACT(EPOCH FROM (attempt_row.next_allowed_at - now())))::integer);
+    RETURN;
+  END IF;
+
+  -- Reserve each attempt before checking the PIN so concurrent requests
+  -- cannot all pass the throttle check at the same time.
+  IF attempt_row.failed_attempts >= 4 THEN
+    next_count := attempt_row.failed_attempts + 1;
+    delay_seconds := LEAST(30, power(2, LEAST(next_count - 4, 5))::integer);
+    UPDATE public.pin_verification_attempts
+    SET failed_attempts = next_count,
+        next_allowed_at = now() + make_interval(secs => delay_seconds),
+        updated_at = now()
+    WHERE user_id = p_user_id;
+    RETURN QUERY SELECT false, delay_seconds;
+    RETURN;
+  END IF;
 
   UPDATE public.pin_verification_attempts
-  SET window_started_at = CASE
-        WHEN attempt_row.window_started_at < now() - interval '10 minutes' THEN now()
-        ELSE attempt_row.window_started_at
-      END,
-      failed_attempts = next_count,
-      next_allowed_at = now() + make_interval(secs => delay_seconds),
+  SET failed_attempts = failed_attempts + 1,
       updated_at = now()
   WHERE user_id = p_user_id;
+
+  RETURN QUERY SELECT true, 0;
 END;
 $$;
 
@@ -102,10 +81,8 @@ AS $$
 $$;
 
 REVOKE ALL ON FUNCTION public.check_pin_verification_allowed(uuid) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.record_pin_verification_failure(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.reset_pin_verification_attempts(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.check_pin_verification_allowed(uuid) TO service_role;
-GRANT EXECUTE ON FUNCTION public.record_pin_verification_failure(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.reset_pin_verification_attempts(uuid) TO service_role;
 
 -- PIN hashes are only writable by trusted server-side service-role requests.
