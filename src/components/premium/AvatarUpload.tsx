@@ -14,7 +14,6 @@ interface AvatarUploadProps {
 }
 
 const AVATAR_BUCKET = "avatars";
-const SIGNED_URL_TTL_SECONDS = 60 * 60;
 
 const AvatarUpload = ({ userId, currentAvatarUrl, displayName, onAvatarChange }: AvatarUploadProps) => {
   const [uploading, setUploading] = useState(false);
