@@ -48,6 +48,7 @@ async function generateWithElevenLabs(text: string, voiceId: string): Promise<Ui
     `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}?output_format=mp3_44100_128`,
     {
       method: 'POST',
+      signal: AbortSignal.timeout(45_000),
       headers: {
         'xi-api-key': elevenLabsApiKey,
         'Content-Type': 'application/json',
@@ -86,6 +87,7 @@ async function generateWithCartesia(text: string, language: string): Promise<Uin
 
   const response = await fetch('https://api.cartesia.ai/tts/bytes', {
     method: 'POST',
+    signal: AbortSignal.timeout(45_000),
     headers: {
       'X-API-Key': cartesiaApiKey,
       'Cartesia-Version': '2024-06-10',
@@ -199,6 +201,12 @@ serve(async (req) => {
     } catch (elevenLabsError) {
       console.warn('ElevenLabs failed, switching to Cartesia fallback:', elevenLabsError);
       audioBytes = await generateWithCartesia(text, language || 'en');
+    }
+
+    if (audioBytes.byteLength > 15 * 1024 * 1024) {
+      return new Response(JSON.stringify({ error: 'Generated audio exceeds the allowed size' }), {
+        status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     // If entryId provided, cache to storage and update DB (verify ownership first)
