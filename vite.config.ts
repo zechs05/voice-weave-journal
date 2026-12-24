@@ -25,7 +25,6 @@ export default defineConfig(({ mode }) => ({
           if (/\/node_modules\/(framer-motion|motion-dom|motion-utils)\//.test(id)) return "motion";
           if (/\/node_modules\/(recharts|d3-[^/]+|victory-vendor)\//.test(id)) return "charts";
           if (/\/node_modules\/@supabase\//.test(id)) return "supabase";
-          if (/\/node_modules\/(jspdf|html2canvas|canvg|dompurify|raf|rgbcolor|stackblur-canvas)\//.test(id)) return "pdf";
           if (/\/node_modules\/@radix-ui\//.test(id)) return "radix";
         },
       },
