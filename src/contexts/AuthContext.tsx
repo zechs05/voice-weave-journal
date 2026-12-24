@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, ReactNode } fro
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { validateCanonicalPath } from '@/lib/canonicalPath';
+import { isCurrentSessionRequest } from '@/lib/sessionRequestGuard';
 
 interface AuthContextType {
   user: User | null;
@@ -24,6 +25,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isAdmin, setIsAdmin] = useState(false);
   const authRevision = useRef(0);
   const authEventReceived = useRef(false);
+  const activeUserId = useRef<string | null>(null);
 
   const clearStaleAuthState = () => {
     if (typeof window === 'undefined') return;
@@ -98,6 +100,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     let disposed = false;
 
     const applySession = async (nextSession: Session | null, revision: number) => {
+      if (!isCurrentSessionRequest(revision, authRevision.current, currentUser.id, activeUserId.current)) return;
+      activeUserId.current = nextSession?.user?.id ?? null;
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       setLoading(false);
@@ -126,6 +130,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       (_event, nextSession) => {
         authEventReceived.current = true;
         const revision = ++authRevision.current;
+        activeUserId.current = nextSession?.user?.id ?? null;
 
         // Update identity immediately. Defer Supabase calls until the auth
         // callback has released the client's internal auth lock.
@@ -172,6 +177,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => {
       disposed = true;
       authRevision.current += 1;
+      activeUserId.current = null;
       subscription.unsubscribe();
     };
   }, []);
