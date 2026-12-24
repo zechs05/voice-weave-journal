@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
 
 jobs:
   validate:
@@ -36,7 +36,6 @@ jobs:
         run: npm run lint
       - name: Build production bundle
         run: npm run build
-
 
   security-audit:
     name: Audit production dependencies
@@ -78,5 +77,34 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Apply migrations in timestamp order and verify schema
+      - name: Apply migrations and verify schema and storage policies
         run: bash .github/scripts/test-migrations.sh
+
+  edge-function-typecheck:
+    name: Type-check Supabase Edge Functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check shared auth and AI functions
+        run: >-
+          deno check --node-modules-dir=auto
+          supabase/functions/_shared/openrouter.ts
+          supabase/functions/transcribe-audio/index.ts
+          supabase/functions/enhance-text/index.ts
+          supabase/functions/translate-text/index.ts
+          supabase/functions/admin-users/index.ts
+          supabase/functions/generate-voice/index.ts
+          supabase/functions/generate-soul-reflection/index.ts
+          supabase/functions/analyze-soul-profile/index.ts
+          supabase/functions/batch-mood-update/index.ts
+          supabase/functions/check-subscription/index.ts
+          supabase/functions/create-checkout/index.ts
+          supabase/functions/customer-portal/index.ts
+          supabase/functions/verify-pin/index.ts
+          supabase/functions/generate-coaching-insights/index.ts
