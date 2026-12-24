@@ -37,6 +37,21 @@ jobs:
       - name: Build production bundle
         run: npm run build
 
+
+  security-audit:
+    name: Audit production dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies from reconciled lock
+        run: npm ci
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
