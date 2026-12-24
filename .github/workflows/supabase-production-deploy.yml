@@ -34,7 +34,7 @@ jobs:
       CONFIRM_PRODUCTION: ${{ inputs.confirm_production }}
     steps:
       - name: Check out the main revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7.0.1
         with:
           ref: main
 
