@@ -12,9 +12,6 @@ verify_jwt = false
 [functions.generate-voice]
 verify_jwt = false
 
-[functions.create-voice-clone]
-verify_jwt = false
-
 [functions.generate-coaching-insights]
 verify_jwt = false
 
