@@ -166,7 +166,7 @@ export const useDailyTracking = () => {
           date: today,
           sleep_hours: tracking?.sleep_hours,
           hydration_glasses: tracking?.hydration_glasses || 0,
-          hydration_goal: tracking?.hydration_goal || 5,
+          hydration_goal: tracking?.hydration_goal || 8,
           reading_pages: tracking?.reading_pages || 0,
           reading_goal: tracking?.reading_goal || 15,
           running_km: km,
