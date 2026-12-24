@@ -23,6 +23,12 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json', Allow: 'POST, OPTIONS' },
+    });
+  }
 
   const user = await requireUser(req);
   if (!user) {
@@ -30,10 +36,46 @@ serve(async (req) => {
   }
 
   try {
-    const { text, tone = 'natural', customPrompt, language = 'English', styleSamples = [] } = await req.json();
+    const body = await req.json().catch(() => null);
+    const { text, tone = 'natural', customPrompt, language = 'English', styleSamples = [] } = body ?? {};
+    const allowedTones = new Set(['formal', 'casual', 'natural', 'humorous', 'expand', 'title', 'mood-detect']);
 
-    if (!text) {
-      throw new Error('No text provided');
+    if (typeof text !== 'string' || !text.trim()) {
+      return new Response(JSON.stringify({ error: 'Text is required.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (text.length > 20000) {
+      return new Response(JSON.stringify({ error: 'Text exceeds the 20,000 character limit.' }), {
+        status: 413,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (typeof tone !== 'string' || !allowedTones.has(tone)) {
+      return new Response(JSON.stringify({ error: 'Unsupported enhancement tone.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (customPrompt !== undefined && (typeof customPrompt !== 'string' || customPrompt.length > 2000)) {
+      return new Response(JSON.stringify({ error: 'Invalid custom prompt.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (typeof language !== 'string' || language.length > 64) {
+      return new Response(JSON.stringify({ error: 'Invalid output language.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+    if (!Array.isArray(styleSamples) || styleSamples.length > 3 ||
+      styleSamples.some((sample: unknown) => typeof sample !== 'string' || sample.length > 400)) {
+      return new Response(JSON.stringify({ error: 'Invalid writing style samples.' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     console.log('Enhancing text with tone:', tone, 'styleSamples:', styleSamples.length);
