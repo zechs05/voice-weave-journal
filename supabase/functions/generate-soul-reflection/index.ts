@@ -8,9 +8,14 @@ const corsHeaders = {
 
 async function requireUser(req: Request) {
   const authHeader = req.headers.get('Authorization');
-  if (!authHeader?.startsWith('Bearer ')) return null;
-  const supabase = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!);
-  const { data, error } = await supabase.auth.getUser(authHeader.replace('Bearer ', ''));
+  const bearerMatch = authHeader?.match(/^Bearer\\s+(\\S+)$/i);
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  if (!bearerMatch || !supabaseUrl || !anonKey) return null;
+  const supabase = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data, error } = await supabase.auth.getUser(bearerMatch[1]);
   if (error || !data?.user) return null;
   return data.user;
 }
@@ -19,6 +24,12 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json', Allow: 'POST, OPTIONS' },
+    });
+  }
 
   const user = await requireUser(req);
   if (!user) {
@@ -26,10 +37,22 @@ serve(async (req) => {
   }
 
   try {
-    const { entryText, goals, fears, strengths, worldview, language = 'English', soulProfileSummary } = await req.json();
+    const body = await req.json().catch(() => null);
+    const entryText = typeof body?.entryText === 'string' ? body.entryText.trim() : '';
+    const goals = Array.isArray(body?.goals) ? body.goals.slice(0, 20) : [];
+    const fears = Array.isArray(body?.fears) ? body.fears.slice(0, 20) : [];
+    const strengths = Array.isArray(body?.strengths) ? body.strengths.slice(0, 20) : [];
+    const worldview = typeof body?.worldview === 'string' ? body.worldview.slice(0, 1000) : '';
+    const language = typeof body?.language === 'string' && body.language.length <= 32 ? body.language : 'English';
+    const soulProfileSummary = body?.soulProfileSummary &&
+      typeof body.soulProfileSummary === 'object' && !Array.isArray(body.soulProfileSummary)
+      ? body.soulProfileSummary
+      : null;
 
-    if (!entryText) {
-      throw new Error('No entry text provided');
+    if (!entryText || entryText.length > 10000) {
+      return new Response(JSON.stringify({ error: 'Entry text must contain between 1 and 10000 characters' }), {
+        status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
     }
 
     const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
@@ -101,6 +124,7 @@ Choose your coaching style based on the analysis:
         'Authorization': `Bearer ${LOVABLE_API_KEY}`,
         'Content-Type': 'application/json',
       },
+      signal: AbortSignal.timeout(30_000),
       body: JSON.stringify({
         model: 'google/gemini-3-flash-preview',
         messages: [
