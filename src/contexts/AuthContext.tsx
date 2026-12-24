@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
 import { validateCanonicalPath } from '@/lib/canonicalPath';
@@ -22,6 +22,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const [timezoneReady, setTimezoneReady] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const authRevision = useRef(0);
+  const authEventReceived = useRef(false);
 
   const clearStaleAuthState = () => {
     if (typeof window === 'undefined') return;
@@ -38,41 +40,42 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     error: { message?: string; code?: string } | null | undefined
   ) => error?.code === 'refresh_token_not_found' || error?.message?.includes('Refresh Token Not Found');
 
-  const checkAdminRole = async (userId: string) => {
+  const checkAdminRole = async (userId: string): Promise<boolean> => {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('user_roles')
         .select('role')
         .eq('user_id', userId)
         .eq('role', 'admin')
         .maybeSingle();
-      setIsAdmin(!!data);
+      if (error) return false;
+      return !!data;
     } catch {
-      setIsAdmin(false);
+      return false;
     }
   };
 
-  const backfillDisplayName = async (user: User) => {
+  const backfillDisplayName = async (currentUser: User) => {
     try {
       const { data: profile } = await supabase
         .from('profiles')
         .select('display_name')
-        .eq('id', user.id)
+        .eq('id', currentUser.id)
         .maybeSingle();
 
       if (profile && !profile.display_name) {
-        const name = user.user_metadata?.display_name
-          || user.user_metadata?.full_name
-          || user.user_metadata?.name;
+        const name = currentUser.user_metadata?.display_name
+          || currentUser.user_metadata?.full_name
+          || currentUser.user_metadata?.name;
         if (name) {
           await supabase
             .from('profiles')
             .update({ display_name: name })
-            .eq('id', user.id);
+            .eq('id', currentUser.id);
         }
       }
     } catch {
-      // silent fail
+      // Profile backfill is best-effort and must not block authentication.
     }
   };
 
@@ -92,64 +95,85 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          setTimezoneReady(false);
-          setTimeout(async () => {
-            checkAdminRole(session.user.id);
-            backfillDisplayName(session.user);
-            await syncAccountTimezone();
-            setTimezoneReady(true);
-          }, 0);
-        } else {
-          setTimezoneReady(true);
-          setIsAdmin(false);
-        }
-        setLoading(false);
-      }
-    );
+    let disposed = false;
 
-    supabase.auth.getSession()
-      .then(async ({ data: { session }, error }) => {
-        if (isMissingRefreshTokenError(error)) {
-          clearStaleAuthState();
-          setSession(null);
-          setUser(null);
+    const applySession = async (nextSession: Session | null, revision: number) => {
+      setSession(nextSession);
+      setUser(nextSession?.user ?? null);
+      setLoading(false);
+
+      if (!nextSession?.user) {
+        setIsAdmin(false);
+        setTimezoneReady(true);
+        return;
+      }
+
+      setIsAdmin(false);
+      setTimezoneReady(false);
+      const currentUser = nextSession.user;
+      const [admin] = await Promise.all([
+        checkAdminRole(currentUser.id),
+        backfillDisplayName(currentUser),
+        syncAccountTimezone(),
+      ]);
+
+      if (disposed || revision !== authRevision.current) return;
+      setIsAdmin(admin);
+      setTimezoneReady(true);
+    };
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, nextSession) => {
+        authEventReceived.current = true;
+        const revision = ++authRevision.current;
+
+        // Update identity immediately. Defer Supabase calls until the auth
+        // callback has released the client's internal auth lock.
+        setSession(nextSession);
+        setUser(nextSession?.user ?? null);
+        setLoading(false);
+        if (!nextSession?.user) {
           setIsAdmin(false);
           setTimezoneReady(true);
           return;
         }
 
-        setSession(session);
-        setUser(session?.user ?? null);
-        if (session?.user) {
-          setTimezoneReady(false);
-          checkAdminRole(session.user.id);
-          backfillDisplayName(session.user);
-          await syncAccountTimezone();
-          setTimezoneReady(true);
-        } else {
-          setTimezoneReady(true);
-          setIsAdmin(false);
-        }
-      })
-      .catch((error) => {
+        setIsAdmin(false);
+        setTimezoneReady(false);
+        setTimeout(() => {
+          if (!disposed && revision === authRevision.current) {
+            void applySession(nextSession, revision);
+          }
+        }, 0);
+      }
+    );
+
+    const initialRevision = authRevision.current;
+    supabase.auth.getSession()
+      .then(async ({ data: { session: initialSession }, error }) => {
+        // An auth event is authoritative if it arrived while getSession was
+        // pending. Never let the slower initial read restore an older account.
+        if (authEventReceived.current || authRevision.current !== initialRevision) return;
+
         if (isMissingRefreshTokenError(error)) {
           clearStaleAuthState();
+          await applySession(null, ++authRevision.current);
+          return;
         }
-        setSession(null);
-        setUser(null);
-        setIsAdmin(false);
-        setTimezoneReady(true);
+
+        await applySession(initialSession, ++authRevision.current);
       })
-      .finally(() => {
-        setLoading(false);
+      .catch(async (error) => {
+        if (authEventReceived.current || authRevision.current !== initialRevision) return;
+        if (isMissingRefreshTokenError(error)) clearStaleAuthState();
+        await applySession(null, ++authRevision.current);
       });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      disposed = true;
+      authRevision.current += 1;
+      subscription.unsubscribe();
+    };
   }, []);
 
   const signUp = async (
