@@ -140,8 +140,7 @@ const SecuritySettingsPage = () => {
       if (error) throw error;
       
       setPinEnabled(false);
-      // Also disable biometric if PIN is off
-      setBiometricEnabled(false);
+      // Biometric unlock remains disabled until server-verified WebAuthn is implemented.
       localStorage.removeItem(`biometric_enabled_${user.id}`);
       
       toast({
