@@ -21,5 +21,6 @@ done
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-migration-state.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-avatar-storage.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-timezone-quotas.sql
+bash .github/scripts/test-concurrent-usage-reservations.sh
 
-echo "PASS: all ${#migrations[@]} migration files applied and schema assertions passed."
+echo "PASS: all ${#migrations[@]} migration files applied and schema, timezone, and concurrency assertions passed."
