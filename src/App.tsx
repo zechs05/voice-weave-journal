@@ -15,7 +15,6 @@ import CalendarPage from "@/pages/CalendarPage";
 import EntryDetailPage from "@/pages/EntryDetailPage";
 import SecuritySettingsPage from "@/pages/SecuritySettingsPage";
 import ProfileSettingsPage from "@/pages/ProfileSettingsPage";
-import VoiceSettingsPage from "@/pages/VoiceSettingsPage";
 import GoalsSettingsPage from "@/pages/GoalsSettingsPage";
 import CoachingPage from "@/pages/CoachingPage";
 import LibraryPage from "@/pages/LibraryPage";
@@ -79,8 +78,8 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
 
 
 
-  // Redirect to onboarding if not completed (but allow /onboarding and /settings/voice)
-  const allowedPaths = ["/onboarding", "/settings/voice"];
+  // Redirect to onboarding if not completed (but allow /onboarding)
+  const allowedPaths = ["/onboarding"];
   if (needsOnboarding && !allowedPaths.includes(location.pathname)) {
     return <Navigate to="/onboarding" replace />;
   }
@@ -190,14 +189,6 @@ const AppRoutes = () => {
         element={
           <ProtectedRoute>
             <ProfileSettingsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/settings/voice"
-        element={
-          <ProtectedRoute>
-            <VoiceSettingsPage />
           </ProtectedRoute>
         }
       />
