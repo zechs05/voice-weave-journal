@@ -48,6 +48,7 @@ async function derivePinHash(pin: string, salt: Uint8Array, iterations: number):
 }
 
 async function verifyStoredPin(pin: string, userId: string, storedHash: string) {
+  if (storedHash.length > 200) return { ok: false, legacy: false };
   const [algorithm, iterationText, saltText, hashText] = storedHash.split("$");
   if (algorithm !== "pbkdf2-sha256") {
     const digest = await crypto.subtle.digest(
@@ -61,7 +62,8 @@ async function verifyStoredPin(pin: string, userId: string, storedHash: string) 
   const iterations = Number(iterationText);
   const salt = fromHex(saltText ?? "");
   const expected = fromHex(hashText ?? "");
-  if (!Number.isInteger(iterations) || iterations < 100_000 || iterations > 1_000_000 || !salt || !expected) {
+  if (!Number.isInteger(iterations) || iterations < 100_000 || iterations > 1_000_000
+    || !salt || salt.length !== 16 || !expected || expected.length !== 32) {
     return { ok: false, legacy: false };
   }
   const candidate = await derivePinHash(pin, salt, iterations);
