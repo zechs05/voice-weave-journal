@@ -49,12 +49,12 @@ BEGIN
   END IF;
 
   IF current_attempts >= 5 THEN
-    current_lock := now_at + interval '60 seconds';
+    current_lock := current_window + interval '5 minutes';
     UPDATE public.pin_verification_attempts
     SET attempts = current_attempts, window_started_at = current_window,
         locked_until = current_lock, updated_at = now_at
     WHERE user_id = p_user_id;
-    RETURN QUERY SELECT false, 60;
+    RETURN QUERY SELECT false, GREATEST(1, CEIL(EXTRACT(EPOCH FROM (current_lock - now_at)))::integer);
     RETURN;
   END IF;
 
