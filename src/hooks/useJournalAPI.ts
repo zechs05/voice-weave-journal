@@ -176,11 +176,11 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
   };
 
   const generateVoice = async (text: string, entryId?: string, textType?: 'entry' | 'reflection'): Promise<string> => {
-    // Verify ownership before reading cached media for an entry.
-    if (entryId) await requireOwnedEntry(entryId);
+    const user = entryId
+      ? await requireOwnedEntry(entryId)
+      : await requireCurrentUser();
 
-    // Check cache first if entryId is provided
-    // IMPORTANT: Only use voice-cache/ paths (AI-generated), never raw recordings
+    // Cached audio must live under the authenticated owner's storage folder.
     if (entryId) {
       const { data: entry } = await supabase
         .from('journal_entries')
@@ -188,11 +188,11 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
         .eq('id', entryId)
         .single();
 
-      const cachedPath = textType === 'reflection' 
-        ? (entry as any)?.reflection_audio_url 
+      const cachedPath = textType === 'reflection'
+        ? (entry as any)?.reflection_audio_url
         : entry?.audio_url;
 
-      if (cachedPath && cachedPath.startsWith('voice-cache/')) {
+      if (cachedPath && cachedPath.startsWith(`${user.id}/voice-cache/`)) {
         console.log('Using cached AI voice from storage:', cachedPath);
         const { data: signedData } = await supabase.storage
           .from('journal-audio')
@@ -205,8 +205,7 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
 
     // Use a standard AI voice selected by language and account preference.
     let userGender = 'male';
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
+    {
       const { data: profile } = await supabase
         .from('profiles')
         .select('gender')
