@@ -8,7 +8,7 @@ const corsHeaders = {
 
 async function requireUser(req: Request) {
   const authHeader = req.headers.get('Authorization');
-  const bearerMatch = authHeader?.match(/^Bearer\\s+(\\S+)$/i);
+  const bearerMatch = authHeader?.match(/^Bearer\s+(\S+)$/i);
   const supabaseUrl = Deno.env.get('SUPABASE_URL');
   const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
   if (!bearerMatch || !supabaseUrl || !anonKey) return null;
@@ -228,7 +228,7 @@ serve(async (req) => {
         } else {
 
         const suffix = textType === 'reflection' ? '_reflection' : '';
-        const storagePath = `voice-cache/${entryId}${suffix}.mp3`;
+        const storagePath = `${user.id}/voice-cache/${entryId}${suffix}.mp3`;
 
         const { error: uploadError } = await supabase.storage
           .from('journal-audio')

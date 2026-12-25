@@ -10,6 +10,22 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
     if (error || !user) throw new Error("You must be signed in to access journal media.");
     return user;
   };
+  const requireOwnedEntry = async (entryId: string) => {
+    const user = await requireCurrentUser();
+    const { data, error } = await supabase
+      .from("journal_entries")
+      .select("id")
+      .eq("id", entryId)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (error || !data) {
+      throw new Error("Journal entry not found or access denied.");
+    }
+
+    return user;
+  };
+
   const transcribeAudio = async (
     audioBlob: Blob,
     languageOverride?: string
@@ -160,8 +176,11 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
   };
 
   const generateVoice = async (text: string, entryId?: string, textType?: 'entry' | 'reflection'): Promise<string> => {
-    // Check cache first if entryId is provided
-    // IMPORTANT: Only use voice-cache/ paths (AI-generated), never raw recordings
+    const user = entryId
+      ? await requireOwnedEntry(entryId)
+      : await requireCurrentUser();
+
+    // Cached audio must live under the authenticated owner's storage folder.
     if (entryId) {
       const { data: entry } = await supabase
         .from('journal_entries')
@@ -169,11 +188,11 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
         .eq('id', entryId)
         .single();
 
-      const cachedPath = textType === 'reflection' 
-        ? (entry as any)?.reflection_audio_url 
+      const cachedPath = textType === 'reflection'
+        ? (entry as any)?.reflection_audio_url
         : entry?.audio_url;
 
-      if (cachedPath && cachedPath.startsWith('voice-cache/')) {
+      if (cachedPath && cachedPath.startsWith(`${user.id}/voice-cache/`)) {
         console.log('Using cached AI voice from storage:', cachedPath);
         const { data: signedData } = await supabase.storage
           .from('journal-audio')
@@ -186,8 +205,7 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
 
     // Use a standard AI voice selected by language and account preference.
     let userGender = 'male';
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) {
+    {
       const { data: profile } = await supabase
         .from('profiles')
         .select('gender')
@@ -321,6 +339,7 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
   };
 
   const saveEntryMedia = async (entryId: string, mediaType: 'audio' | 'photo', storagePath: string) => {
+    await requireOwnedEntry(entryId);
     const { error } = await supabase
       .from('entry_media')
       .insert({
@@ -347,6 +366,7 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
   };
 
   const getEntryMedia = async (entryId: string) => {
+    await requireOwnedEntry(entryId);
     const { data, error } = await supabase
       .from('entry_media')
       .select('*')
@@ -358,6 +378,7 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
   };
 
   const getEntryById = async (entryId: string) => {
+    await requireOwnedEntry(entryId);
     const { data, error } = await supabase
       .from('journal_entries')
       .select('*')
@@ -370,6 +391,7 @@ export const useJournalAPI = (appLanguage?: AppLanguage) => {
   };
 
   const deleteEntry = async (entryId: string) => {
+    await requireOwnedEntry(entryId);
     // First delete associated media
     const { error: mediaError } = await supabase
       .from('entry_media')
