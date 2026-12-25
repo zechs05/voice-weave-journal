@@ -36,7 +36,7 @@ function assertCustomerOwner(customer: CustomerOwner, userId: string): void {
 export async function resolveStripeCustomer(
   stripe: Stripe,
   admin: SupabaseClient,
-  user: { id: string; email?: string | null },
+  user: { id: string; email?: string | null; email_confirmed_at?: string | null },
   createIfMissing: boolean,
 ): Promise<Stripe.Customer | null> {
   const { data: existingLink, error: linkError } = await admin
@@ -84,7 +84,7 @@ export async function resolveStripeCustomer(
 
   // One-time migration path for customers created before stable user mapping.
   // Refuse to guess when an email matches multiple Stripe customers.
-  if (user.email) {
+  if (user.email && user.email_confirmed_at) {
     const legacyMatches = await stripe.customers.list({ email: user.email, limit: 2 });
     if (legacyMatches.data.length > 1) {
       throw new Error("Multiple legacy Stripe customers match this account. Billing support is required.");
