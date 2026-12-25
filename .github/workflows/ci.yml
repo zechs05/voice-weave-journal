@@ -107,6 +107,8 @@ jobs:
           supabase/functions/create-checkout/index.ts
           supabase/functions/customer-portal/index.ts
           supabase/functions/_shared/stripe-customer.ts
+      - name: Test Stripe customer ownership guards
+        run: deno test supabase/functions/_shared/stripe-customer_test.ts
           supabase/functions/verify-pin/index.ts
           supabase/functions/set-pin/index.ts
           supabase/functions/generate-coaching-insights/index.ts
