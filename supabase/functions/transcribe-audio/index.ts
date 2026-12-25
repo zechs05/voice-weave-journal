@@ -6,6 +6,7 @@ import { getOpenRouterSettings } from "../_shared/openrouter.ts";
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
 async function requireUser(req: Request) {
@@ -138,6 +139,12 @@ serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
+  if (req.method !== 'POST') {
+    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
+      status: 405,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json', Allow: 'POST, OPTIONS' },
+    });
+  }
 
   const user = await requireUser(req);
   if (!user) {
@@ -145,11 +152,20 @@ serve(async (req) => {
   }
 
   try {
-    const body = await req.json();
-    const audio = body?.audio;
+    let body: Record<string, unknown>;
+    try {
+      const parsed = await req.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Invalid request body');
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      throw new UpstreamError('Request body must be valid JSON.', 400);
+    }
+    const audio = body.audio;
     // `languageOverride` forces a language; plain `language` (the UI language) is
     // intentionally ignored so the spoken language is preserved.
-    const languageOverride: string | undefined = body?.languageOverride;
+    const languageOverride = body.languageOverride;
     const format = typeof body?.format === "string" ? body.format.toLowerCase() : "webm";
     const supportedFormats = new Set(["wav", "webm", "ogg", "mp3", "m4a"]);
     const maxBase64Length = 20 * 1024 * 1024;
