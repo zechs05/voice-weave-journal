@@ -26,11 +26,15 @@ async function persistCustomerLink(
   }
 }
 
-function assertCustomerOwner(customer: CustomerOwner, userId: string): void {
+export function assertCustomerOwner(customer: CustomerOwner, userId: string): void {
   const ownerId = customer.metadata?.supabase_user_id;
   if (ownerId && ownerId !== userId) {
     throw new Error("Stripe customer is linked to a different account");
   }
+}
+
+export function canClaimLegacyCustomer(user: { email?: string | null; email_confirmed_at?: string | null }): boolean {
+  return Boolean(user.email && user.email_confirmed_at);
 }
 
 export async function resolveStripeCustomer(
@@ -84,7 +88,7 @@ export async function resolveStripeCustomer(
 
   // One-time migration path for customers created before stable user mapping.
   // Refuse to guess when an email matches multiple Stripe customers.
-  if (user.email && user.email_confirmed_at) {
+  if (canClaimLegacyCustomer(user)) {
     const legacyMatches = await stripe.customers.list({ email: user.email, limit: 2 });
     if (legacyMatches.data.length > 1) {
       throw new Error("Multiple legacy Stripe customers match this account. Billing support is required.");
