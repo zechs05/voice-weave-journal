@@ -20,6 +20,9 @@ done
 
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-migration-state.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-avatar-storage.sql
+psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-pin-security.sql
+bash .github/scripts/test-concurrent-pin-attempts.sh
+psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-profile-security.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-journal-media-storage.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-timezone-quotas.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/prepare-audio-backfill-test.sql
