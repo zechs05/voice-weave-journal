@@ -20,6 +20,7 @@ done
 
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-migration-state.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-avatar-storage.sql
+psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-journal-media-storage.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/assert-timezone-quotas.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file .github/scripts/prepare-audio-backfill-test.sql
 psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --command "ALTER TABLE public.journal_entries DISABLE TRIGGER enforce_journal_entry_usage_update_trigger"
